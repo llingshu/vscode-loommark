@@ -88,7 +88,8 @@ labels, and inline or display mathematics renders in place.
 - Replaced the old annotation side cards with LoomMark Core threaded-comment decorations and a
   native VS Code Comments tree. Thread changes are applied as undoable document edits; orphaned
   threads can be attached to a new text selection.
-- Enabled LoomMark Core 0.2.0's Shirone WYSIWYG component extension in the editor.
+- Enabled LoomMark Core 0.2.0's Shirone component recognition while preserving source rendering until
+  a VS Code resource-aware component renderer is supplied.
 
 ### 0.5.9
 

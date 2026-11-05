@@ -12,6 +12,7 @@ import {
 import type { BackgroundConfiguration, CardImageConfiguration, EditorConfiguration, HostToWebview, OutlineMode, EditorTheme, TableMode, TableStyle, OrderedListStyle, CardMode, PerformanceEvent } from './protocol';
 import { CARD_MODE_ORDER, isWebviewMessage } from './protocol';
 import { CommentTreeProvider } from './comment-view';
+import { isCurrentDocumentRevision } from './comment-sync-state';
 
 const viewType = 'loommark.editor';
 
@@ -613,6 +614,13 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
       if (raw.type === 'pasteImage') {
         const result = await pasteImage(document, documentDirectory, raw.data, raw.mimeType);
         await post({ type: 'imagePasteResult', requestId: raw.requestId, ...result });
+        return;
+      }
+
+      if (!isCurrentDocumentRevision(raw.baseRevision, documentRevision)) {
+        const detail = 'The Markdown changed in VS Code before this Webview edit was saved. Copy the visible recovery text before reconnecting.';
+        await post({ type: 'syncError', clientRevision: raw.clientRevision, error: detail });
+        void vscode.window.showWarningMessage(`LoomMark paused a stale edit to protect newer Markdown. ${detail}`);
         return;
       }
 

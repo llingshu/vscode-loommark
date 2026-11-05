@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseComments } from '@llingshu/loommark-core/pure';
-import { buildCommentTree, commentTreeContextValue } from '../src/comment-view-model.ts';
+import { buildCommentParentMap, buildCommentTree, commentTreeContextValue, commentTreeTooltip } from '../src/comment-view-model.ts';
 
 const threadedSource = `<!-- @anchor t1 -->important text<!-- @end t1 -->
 <!-- @thread t1 status="open" -->
@@ -51,4 +51,18 @@ Body
 
 test('returns an empty tree for a document without comments', () => {
   assert.deepEqual(buildCommentTree(parseComments('# No comments')), []);
+});
+
+test('provides parents for nested Tree View reveal and keeps full comment bodies available', () => {
+  const body = `First line of a comment that exceeds the visible row label.\n${'More detail. '.repeat(12)}`;
+  const source = `<!-- @anchor t1 -->target<!-- @end t1 -->\n<!-- @thread t1 -->\n<!-- @comment c1 thread=t1\n${body}\n-->`;
+  const roots = buildCommentTree(parseComments(source));
+  const parentMap = buildCommentParentMap(roots);
+  const message = roots[0].children[0];
+  assert.equal(parentMap.get(message.id), roots[0]);
+  assert.equal(roots[0].fullText, undefined);
+  assert.equal(message.fullText, body);
+  assert.match(message.label, /…$/);
+  assert.notEqual(message.fullText, message.label);
+  assert.equal(commentTreeTooltip(message), `${message.label}\n\n${body}`);
 });

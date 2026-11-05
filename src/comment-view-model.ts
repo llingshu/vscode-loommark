@@ -11,11 +11,16 @@ export interface CommentTreeNode {
   messageId?: string;
   status?: string;
   orphan?: boolean;
+  fullText?: string;
   children: CommentTreeNode[];
 }
 
 export function commentTreeContextValue(node: CommentTreeNode): string {
   return node.kind === 'thread' && node.orphan ? 'orphanThread' : node.kind;
+}
+
+export function commentTreeTooltip(node: CommentTreeNode): string {
+  return [node.label, node.description, node.fullText].filter(Boolean).join('\n\n');
 }
 
 function oneLine(value: string | undefined, limit = 100): string | undefined {
@@ -49,6 +54,7 @@ function threadNode(thread: CommentThread): CommentTreeNode {
     description: message.at,
     threadId: thread.id,
     messageId: message.id,
+    fullText: message.body,
     children: [],
   }));
   const firstByMessageId = new Map<string, CommentTreeNode>();
@@ -87,6 +93,18 @@ function threadNode(thread: CommentThread): CommentTreeNode {
   }
   node.children = topLevel;
   return node;
+}
+
+export function buildCommentParentMap(roots: CommentTreeNode[]): Map<string, CommentTreeNode> {
+  const parents = new Map<string, CommentTreeNode>();
+  const visit = (parent: CommentTreeNode): void => {
+    for (const child of parent.children) {
+      parents.set(child.id, parent);
+      visit(child);
+    }
+  };
+  for (const root of roots) visit(root);
+  return parents;
 }
 
 export function buildCommentTree(model: CommentModel): CommentTreeNode[] {

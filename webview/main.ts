@@ -1,7 +1,9 @@
 import { createLoomMarkEditor, createShironeEditorExtensions, type LoomMarkEditor } from '@llingshu/loommark-core';
+import { EditorView } from '@codemirror/view';
 import '@llingshu/loommark-core/style.css';
 import './vscode-theme.css';
 import type { HostToWebview, PerformanceEvent, WebviewToHost } from '../src/protocol';
+import { CommentSyncState } from '../src/comment-sync-state';
 
 declare function acquireVsCodeApi<State>(): {
   postMessage(message: WebviewToHost): void;
@@ -44,6 +46,9 @@ const root: HTMLElement = (() => {
 })();
 
 let editor: LoomMarkEditor | undefined;
+let commentSync = new CommentSyncState();
+let pendingCommentSelections = new Map<number, true>();
+let applyingHostSnapshot = false;
 let nextPasteRequestId = 1;
 const pendingPasteRequests = new Map<number, (result: PasteImageResult) => void>();
 let pendingLinkRequest: ((result: LinkOpenResult) => void) | undefined;
@@ -53,6 +58,25 @@ let initialConnectionTimeout: number | undefined;
 const syncTimeouts = new Map<number, number>();
 const connectionWarningMessage = document.createElement('p');
 const defaultConnectionWarning = 'LoomMark lost its connection to VS Code. The text visible here may exist only in this editor and is not confirmed on disk.';
+
+function sendCommentSelection(requestId: number): void {
+  if (!commentSync.isClean || !pendingCommentSelections.has(requestId)) return;
+  pendingCommentSelections.delete(requestId);
+  const selection = editor?.comments?.getView()?.state.selection.main;
+  const source = editor?.getText() ?? '';
+  vscode.postMessage({
+    type: 'commentSelection',
+    requestId,
+    from: selection?.from ?? 0,
+    to: selection?.to ?? 0,
+    source,
+  });
+}
+
+function resolveCommentSelections(): void {
+  if (!commentSync.isClean) return;
+  for (const requestId of pendingCommentSelections.keys()) sendCommentSelection(requestId);
+}
 
 const connectionWarning = document.createElement('section');
 connectionWarning.className = 'loommark-connection-warning';
@@ -133,6 +157,8 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
     perfLog('init-received', `textLength=${message.text.length}`);
     clearInitialConnectionTimeout();
     clearAllSyncTimeouts();
+    pendingCommentSelections.clear();
+    commentSync = new CommentSyncState();
     initialized = true;
     editor?.destroy();
     const editorStartedAt = performance.now();
@@ -143,6 +169,7 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
       initialCursor: savedState?.cursor,
       initialViewport: savedState?.viewport,
       onSync(text, baseRevision, clientRevision) {
+        commentSync.beginSync(clientRevision);
         vscode.postMessage({ type: 'edit', text, baseRevision, clientRevision });
         clearSyncTimeout(clientRevision);
         syncTimeouts.set(clientRevision, window.setTimeout(() => {
@@ -171,7 +198,12 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
           vscode.postMessage({ type: 'commentOpen', threadId: thread.id });
         },
       },
-      extensions: [createShironeEditorExtensions({ mode: 'wysiwyg' })],
+      extensions: [
+        createShironeEditorExtensions({ mode: 'components' }),
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged && !applyingHostSnapshot) commentSync.markLocalChange();
+        }),
+      ],
     });
     perfLog('editor-created', `duration=${Math.round(performance.now() - editorStartedAt)}ms`);
     root.append(connectionWarning);
@@ -183,27 +215,34 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
   } else if (message.type === 'ack') {
     clearSyncTimeout(message.clientRevision);
     hideConnectionWarning();
-    editor?.acknowledgeSync(message.clientRevision, message.documentRevision, message.text);
+    applyingHostSnapshot = true;
+    try {
+      editor?.acknowledgeSync(message.clientRevision, message.documentRevision, message.text);
+    } finally {
+      applyingHostSnapshot = false;
+    }
+    commentSync.acknowledge(message.clientRevision);
+    resolveCommentSelections();
   } else if (message.type === 'syncError') {
     clearSyncTimeout(message.clientRevision);
     showConnectionWarning(`VS Code rejected this edit: ${message.error} The visible text is not confirmed on disk.`);
   } else if (message.type === 'documentChanged') {
-    editor?.setText(message.text, message.documentRevision);
+    applyingHostSnapshot = true;
+    try {
+      editor?.setText(message.text, message.documentRevision);
+    } finally {
+      applyingHostSnapshot = false;
+    }
   } else if (message.type === 'revealHeading') {
     editor?.revealHeadingByOrdinal(message.ordinal);
   } else if (message.type === 'wikiFilesChanged') {
     perfLog('wiki-files-received', `count=${message.wikiFiles.length}`);
     editor?.setWikiFiles(message.wikiFiles);
   } else if (message.type === 'requestCommentSelection') {
-    const selection = editor?.comments?.getView()?.state.selection.main;
-    const source = editor?.getText() ?? '';
-    vscode.postMessage({
-      type: 'commentSelection',
-      requestId: message.requestId,
-      from: selection?.from ?? 0,
-      to: selection?.to ?? 0,
-      source,
-    });
+    pendingCommentSelections.set(message.requestId, true);
+    sendCommentSelection(message.requestId);
+  } else if (message.type === 'cancelCommentSelection') {
+    pendingCommentSelections.delete(message.requestId);
   } else if (message.type === 'selectComment') {
     editor?.comments?.select(message.threadId, true);
   } else if (message.type === 'linkOpenResult') {

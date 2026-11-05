@@ -4,7 +4,7 @@
 
 **Goal:** Adapt the VS Code extension to LoomMark Core 0.2.0, replacing the old annotation cards with Core-rendered threaded comments and a native VS Code thread view.
 
-**Architecture:** The Webview uses `createLoomMarkEditor({ comments })` for comment decorations and reports text selection/open-thread events to the host. The extension host uses `@llingshu/loommark-core/pure` to parse models and mutate source, commits each mutation with `WorkspaceEdit`, and refreshes a Tree View from the authoritative `TextDocument`. The Webview also enables Core's Shirone WYSIWYG extension while retaining existing VS Code resource and sync callbacks.
+**Architecture:** The Webview uses `createLoomMarkEditor({ comments })` for comment decorations and reports text selection/open-thread events to the host after pending edits are acknowledged. The extension host uses `@llingshu/loommark-core/pure` to parse models and mutate source, commits each mutation with `WorkspaceEdit`, and refreshes a Tree View from the authoritative `TextDocument`. Shirone component recognition leaves Markdown source visible until a VS Code resource-aware renderer is supplied.
 
 **Tech Stack:** TypeScript, VS Code Custom Text Editor API, CodeMirror 6, LoomMark Core 0.2.0, esbuild, VS Code VSIX.
 
@@ -25,7 +25,7 @@
 2. **Undo/redo after host command:** reply, status, and renumber operations must restore exact Markdown and reparse to the prior model; cover in extension host/manual verification.
 3. **Legacy and malformed comment files:** legacy notes remain visible, and diagnostic/duplicate-ID files must not be destructively rewritten; cover with sample documents.
 4. **Webview reload and external edits:** controller and Tree View recover from authoritative document text without duplicate subscriptions or stale state; cover with reload/edit smoke steps.
-5. **Component and fenced-code previews with comments:** enabling Shirone extensions must preserve VS Code links, images, and block comment targets; cover in installed VS Code smoke check.
+5. **Component and fenced-code content with comments:** Shirone component recognition must preserve VS Code links, images, and block comment targets; closed-component replacement stays disabled until a VS Code-aware renderer exists.
 
 ---
 
@@ -53,9 +53,9 @@ Run the focused Node test file introduced alongside `src/protocol.ts`; expected 
 
 Modify `src/protocol.ts` with `requestCommentSelection { requestId }`, `commentSelection { requestId, from, to, source }`, and `commentOpen { threadId }`; validate safe integer ranges and non-empty IDs in `isWebviewMessage`.
 
-- [x] **Step 4: Initialize the Core controller and WYSIWYG extension**
+- [x] **Step 4: Initialize the Core controller and Shirone component recognition**
 
-In `webview/main.ts`, replace `annotationExtension()` with `comments: { onOpen }` and `extensions: [createShironeEditorExtensions({ mode: 'wysiwyg' })]`. On `requestCommentSelection`, reply with the current Core editor selection and full source snapshot. Keep `onSync`, image/link handlers, restored state, and configuration wiring unchanged.
+In `webview/main.ts`, replace `annotationExtension()` with `comments: { onOpen }` and `extensions: [createShironeEditorExtensions({ mode: 'components' })]`. On `requestCommentSelection`, reply with the current Core editor selection and full source snapshot only after local sync settles. Keep `onSync`, image/link handlers, restored state, and configuration wiring unchanged.
 
 - [x] **Step 5: Verify old annotation rendering is no longer loaded**
 
@@ -124,7 +124,7 @@ Use the VS Code extension host to test two open LoomMark documents, selection cr
 
 - [x] **Step 1: Add a Core-to-VS Code feature map**
 
-Document the Core editor defaults, tables/lists, headings, component and fenced-code WYSIWYG support, legacy comments, threaded comments, and host-specific callbacks. Mark unsupported/host-owned capabilities explicitly rather than implying complete support.
+Document the Core editor defaults, tables/lists, headings, Shirone component recognition, legacy comments, threaded comments, and host-specific callbacks. Mark unsupported/host-owned capabilities explicitly rather than implying complete support.
 
 - [x] **Step 2: Verify backward compatibility fixtures** (automated Core/API fixtures; interactive VS Code open/save remains in the manual smoke step)
 
@@ -146,7 +146,7 @@ Inspect the VSIX manifest and bundle contents for Core 0.2.0 thread APIs, contro
 
 ## Self-review
 
-- Spec coverage: Tasks 1–3 cover Core version, host and Webview APIs, native thread UI, old-format compatibility, undoable mutations, WYSIWYG extension, local packaging, and non-publication.
+- Spec coverage: Tasks 1–3 cover Core version, host and Webview APIs, native thread UI, old-format compatibility, undoable mutations, Shirone component recognition, local packaging, and non-publication.
 - Interface consistency: protocol selection offsets use CodeMirror UTF-16 positions; Core `/pure` also uses UTF-16. Tree selection carries stable thread IDs and all document writes target the bound `TextDocument` URI.
 - Failure coverage: focused tests cover protocol validation and Tree model structure; extension-host checks cover multi-document routing, undo, malformed data, reload, and custom editor lifecycle.
 - Scope: Core remains owned by its developer; this plan changes only the VS Code extension worktree.
