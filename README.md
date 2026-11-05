@@ -85,6 +85,9 @@ labels, and inline or display mathematics renders in place.
 
 ### Unreleased
 
+- Added reference-style Webview comment sidebar and floating thread cards with inline composers,
+  filtering and thread/message controls, backed by the Core controller.
+
 - Replaced the old annotation side cards with LoomMark Core threaded-comment decorations and a
   native VS Code Comments tree. Thread changes are applied as undoable document edits; orphaned
   threads can be attached to a new text selection.
@@ -422,81 +425,26 @@ since it carries meaning, unlike heading or emphasis markers. Heading markers (`
 hashes in the middle of a word (`foo#bar`), and numeric references (`#123`) are not treated as
 tags.
 
-## Annotations (experimental)
+## Comment threads
 
-A block opened by `<<<[N]color` and closed by a bare `<<<` attaches a left-margin note to the line
-(or table/code/math block) directly above it; `>>>` attaches a right-margin note the same way:
+Select text in the LoomMark editor and use **LoomMark: Add Comment**, or the + button in the
+right-hand comment sidebar. Each thread shows its target quote, Markdown messages and replies.
+Click a numbered badge in the document to open the same thread in a draggable floating card.
 
-```
-this line gets a note
-<<<[1]7c3aed
-the note's content — can span multiple lines
-<<<
-```
+The sidebar and floating card offer number, color, delete, locate and resolve/reopen controls.
+Each message has edit, delete and reply actions. Replies are entered directly in the card;
+Ctrl/Cmd+Enter sends. Drag the floating header or focus it and use the arrow keys to move it;
+Escape closes the float. Use the bottom-right comment toggle to show or hide the sidebar.
+The All / Open / Resolved tabs filter the sidebar without changing the Markdown.
 
-Typing the 3rd `<` (or `>`) of a delimiter line on an otherwise-empty line auto-closes the block
-immediately, the same way a code fence or `$$` block auto-closes — a bare, unclosed opener can't
-run on and silently swallow every real paragraph up to the next `<<<`/`>>>` line later in the
-document. `Ctrl/Cmd+Shift+Left`/`Ctrl/Cmd+Shift+Right` wrap the line the cursor is on in a fresh
-left-/right-margin note and focus it directly, without needing to type the fence by hand — the
-arrow you press is the side you get; `Ctrl/Cmd+Shift+A` toggles whether annotations render at all.
+All source operations use LoomMark Core's public comment controller and the existing document
+synchronization. Comment changes participate in the editor's undo history. The Explorer Comments
+view remains available as a supplementary navigation and command view.
 
-`[N]` is the note's persistent identity and the optional 6 hex digits after it are its fixed color.
-Every note created through the extension writes both automatically, using the current document's
-largest ID plus one and the next palette color. IDs are never renumbered when another note is moved
-or deleted. Older bare (`<<<`) and color-only (`<<<7c3aed`) blocks remain valid for compatibility.
-
-The block never renders as part of the document — no other Markdown construct (list numbering,
-guide rails, heading sections, ...) sees it as present at all. The attached line (or block) gets a
-thin color-coded accent stripe and numbered badge — real overlays, not a background painted onto
-the line itself, so
-it can never collide with (and erase) that line's own heading-Card background or border the way an
-earlier version of this feature briefly did. The stripe is also the note's hover/click target: there
-is no separate marker icon duplicating it. Each note is its own clean card tinted in its own color,
-pinned flush to the true left/right edge of the editor, outside the editing area entirely and
-unaffected by heading Card mode's own indentation, so notes on deeply nested headings still line up
-with everything else on the same side — whenever there's enough room for it there; otherwise it
-collapses to just the stripe, revealed on hover (or forced open regardless of available room via the
-right-click "Pin" below). A note can be individually collapsed to a one-line preview or edited
-directly; its height follows short content and scrolls once long content reaches the viewport limit.
-Its rendered text supports normal pointer selection and copying. Double-click the text, or focus it
-and press Enter, to edit with the standard select-all, copy, paste, undo, and redo shortcuts.
-Delete, add another note at the same attachment point, and pin/unpin live in the visible ellipsis
-menu (and remain available by right-click). Stacking several blocks back
-to back (either side, or via "Add note") all attach to the same original line rather than to each
-other. Notes sharing that target and side render in one compact card, with the first persistent ID
-shown on the target badge and the remaining notes available inside the card. A block whose target
-line belongs to a
-table/fenced-code/display-math construct or a list item's own shift+enter continuation attaches to
-the whole thing, not just one line of it.
-
-A note only gets a connector — a short, color-matched line back to its stripe — while it is hovered,
-focused, or click-locked and it actually needed to be displaced from its natural row; several notes
-sharing one target inevitably need this (they can't all sit at an identical position), but a lone
-note usually won't draw one at all. The connector's rail sits near the note's own stripe position
-(near the text) rather than the card's edge, since the card's position can shift (resizing, pinning)
-in ways the stripe never does, clearing the stripe's own footprint first so it never draws over the
-color block it's pointing away from. Several connectors that are in flight at the same time —
-whether several notes on one target, or several separate single-note targets crowded together —
-share a bundle of lanes reassigned per height range (the same interval-scheduling a calendar view
-uses to lay out overlapping events side by side, applied per slice rather than once for a
-connector's whole length): each one only steps out to a further lane for as long as a competitor is
-actually active alongside it, and shifts back inward the moment that competitor peels off toward its
-own card. Together they read as a bundle of nested arcs — thickest near the text, thinning out one
-branch at a time as each connector reaches its card — rather than a set of permanently separate
-parallel lines. Notes anchored close together on the same side pack in document order, and the
-active grouped card expands in place while dense areas collapse to their target badges.
-
-This is still a first pass:
-
-- The color-coded stripe doesn't currently reach a table target — tables replace their whole source
-  with one opaque widget with no per-line element left to attach an overlay to (a fenced-code block
-  still has one, so those get a stripe normally). The note itself still attaches and works normally
-  on a table target, just without the connecting stripe, and — since there's nothing to hover — only
-  shows when pinned (automatically or via the right-click menu), not via hover-reveal.
-- A bare (untagged) annotation's color is still assigned by its position among all other untagged
-  annotations in the document, so adding or removing one earlier in the document can shift the
-  colors of unrelated ones after it — tag it (see above) to pin its color permanently instead.
+Existing `<<<...>>>` / `>>>...>>>` annotations remain readable as legacy messages, and are never
+rewritten merely by opening a document. Orphaned threads show a missing-anchor state; select a
+new target in the document and use the locate/reattach button to bind them. Files with comment
+syntax diagnostics display the diagnostics and block comment writes until they are repaired.
 
 ## Search And Replace
 

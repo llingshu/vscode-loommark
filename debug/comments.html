@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="../dist/webview.css">
+  <title>LoomMark harness</title>
+  <style>
+    /* Stand in for the VS Code theme variables the webview normally inherits. */
+    :root {
+      --vscode-font-family: sans-serif;
+      --vscode-editor-font-family: monospace;
+      --vscode-editor-font-size: 14px;
+      --vscode-editor-background: #ffffff;
+      --vscode-editor-foreground: #333333;
+      --vscode-descriptionForeground: #717171;
+      --vscode-focusBorder: #0090f1;
+      --vscode-widget-border: #c8c8c8;
+      --vscode-textLink-foreground: #006ab1;
+      --vscode-textCodeBlock-background: #f3f3f3;
+      --vscode-textPreformat-foreground: #a31515;
+    }
+  </style>
+  <script>
+    // Stub of the VS Code webview API: reply to 'ready' with a full init message, so the real
+    // dist/webview.js bundle boots exactly as it would inside VS Code, just in a plain browser
+    // tab. Query params let you switch what init sends without editing this file:
+    //   ?mode=tint|accent|card|off   (default: card)
+    //   ?images=1                    (turn on loommark.cardImage with a solid-color placeholder)
+    const TEST_DOC = window.fixtureSource ?? "# Shirone extension gallery\n\n<!-- @anchor t1 -->Core blocks<!-- @end t1 -->\n\n<!-- @anchor t2 -->hello<!-- @end t2 -->\n\nHighlights information that users should take into account when skimming.\n\n<!-- @thread t1 status=\"open\" -->\n<!-- @comment c1 thread=\"t1\" author=\"\u6797\" at=\"2026-11-05T14:43:00Z\"\n**hello**\n\nThe source remains Markdown, while the reader and content model are derived views.\n-->\n<!-- @thread t2 status=\"open\" -->\n<!-- @comment c2 thread=\"t2\" author=\"\u5468\" at=\"2026-11-05T14:46:00Z\"\n3\n-->\n";
+window.canonicalSource=TEST_DOC; window.hostRevision=1;
+    // 1x1 dark PNG so card images render without network access.
+    const DATA_IMAGE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+    const params = new URLSearchParams(location.search);
+    const withImages = params.get('images') === '1';
+    const cardMode = params.get('mode') || 'card';
+    // ?bg=none / ?border=none empty out cardBackgroundColors / cardBorderColors respectively,
+    // to check the "no color" path; ?colors=a,b,c overrides both with a custom list.
+    const customColors = params.get('colors')?.split(',').filter(Boolean) ?? null;
+    const DEFAULT_CARD_COLORS = ['#7c3aed', '#2563eb', '#168a72', '#b46a08', '#be3455', '#087f8c'];
+    const cardBackgroundColors = params.get('bg') === 'none' ? [] : (customColors ?? DEFAULT_CARD_COLORS);
+    const cardBorderColors = params.get('border') === 'none' ? [] : (customColors ?? DEFAULT_CARD_COLORS);
+
+    window.acquireVsCodeApi = function () {
+      return {
+        postMessage(message) {
+          if (message.type === 'ready') {
+            setTimeout(() => {
+              window.harnessInit = {
+                  type: 'init',
+                  text: TEST_DOC,
+                  revision: 1,
+                  resourceBase: 'https://example.invalid/doc/',
+                  wikiFiles: [],
+                  syncDelay: 180,
+                  theme: 'vscode',
+                  outline: 'off',
+                  table: 'rich',
+                  tableStyle: 'grid',
+                  orderedListStyle: 'cycle',
+                  keyboardEditing: false,
+                  listGuides: true,
+                  cardMode: cardMode,
+                  cardBackgroundColors: cardBackgroundColors,
+                  cardBorderColors: cardBorderColors,
+                  cardBackgroundStrength: 0.06,
+                  cardBorderStrength: 0.52,
+                  background: {
+                    enabled: false, opacity: 0.72, blur: 14, saturation: 0.7,
+                    overlay: 0.42, status: 'disabled',
+                  },
+                  cardImage: {
+                    enabled: withImages,
+                    imageUris: withImages ? [DATA_IMAGE] : [],
+                    opacity: 0.72, blur: 4, saturation: 0.75, overlay: 0.18,
+                    status: withImages ? 'loaded' : 'disabled',
+                  },
+                };
+              window.dispatchEvent(new MessageEvent('message', { data: window.harnessInit }));
+            }, 0);
+          }
+          if(message.type === 'edit') {
+            window.canonicalSource=message.text;
+            setTimeout(()=>window.dispatchEvent(new MessageEvent('message',{data:{type:'ack',clientRevision:message.clientRevision,documentRevision:++window.hostRevision,text:message.text}})),10);
+          }
+          // Link/diagnostic message types are intentionally left as no-ops:
+          // there is no real host on the other end in this harness.
+        },
+        getState() { return JSON.parse(sessionStorage.getItem('loommark-harness-state') || 'null') ?? undefined; },
+        setState(state) { sessionStorage.setItem('loommark-harness-state', JSON.stringify(state)); },
+      };
+    };
+
+    // Optional measurement pass for headless/automated runs: append ?measure=1 and read the
+    // #measure-results <pre> it appends (or drive it from outside with Playwright/Puppeteer/a
+    // headless-Chromium --dump-dom call). Skipped by default so an interactive tab stays clean.
+    if (params.get('measure') === '1') {
+      window.addEventListener('load', () => {
+        setTimeout(() => {
+          const round = (value) => Math.round(value * 100) / 100;
+          const report = [];
+          const rect = (el) => {
+            const r = el.getBoundingClientRect();
+            return { left: round(r.left), right: round(r.right), top: round(r.top), bottom: round(r.bottom), width: round(r.width), height: round(r.height) };
+          };
+
+          const toolbar = document.querySelector('.cm-loommark-code-toolbar');
+          if (toolbar) report.push(['toolbar', rect(toolbar)]);
+          const shell = document.querySelector('.cm-loommark-block-card-shell');
+          if (shell) report.push(['toolbar-shell', rect(shell)]);
+          document.querySelectorAll('.cm-loommark-code-block-line').forEach((line, i) => {
+            report.push([`code-line-${i}`, rect(line)]);
+          });
+          document.querySelectorAll('.cm-loommark-heading-card-first').forEach((line, i) => {
+            const cs = getComputedStyle(line);
+            report.push([`card-first-${i}`, Object.assign(rect(line), { marginTop: cs.marginTop, marginLeft: cs.marginLeft })]);
+          });
+          document.querySelectorAll('.cm-loommark-heading-card-last').forEach((line, i) => {
+            const cs = getComputedStyle(line);
+            report.push([`card-last-${i}`, Object.assign(rect(line), { marginBottom: cs.marginBottom })]);
+          });
+          document.querySelectorAll('.cm-loommark-card-boundary').forEach((el, i) => {
+            report.push([`boundary-${i}-${el.classList.contains('is-open') ? 'open' : 'close'}`, rect(el)]);
+          });
+          document.querySelectorAll('.cm-loommark-card-image').forEach((el, i) => {
+            report.push([`card-image-${i}`, rect(el)]);
+          });
+          const content = document.querySelector('.cm-content');
+          if (content) report.push(['cm-content', rect(content)]);
+
+          const pre = document.createElement('pre');
+          pre.id = 'measure-results';
+          pre.textContent = report.map(([name, data]) => `${name}: ${JSON.stringify(data)}`).join('\n');
+          document.body.append(pre);
+          document.title = 'MEASURED';
+        }, 600);
+      });
+    }
+  </script>
+</head>
+<body>
+  <div id="loommark-root"></div>
+  <script src="../dist/webview.js"></script>
+</body>
+</html>

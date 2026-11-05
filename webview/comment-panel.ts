@@ -1,0 +1,254 @@
+import type { CommentController, CommentThread } from '@llingshu/loommark-core';
+import { fromMarkdown } from 'mdast-util-from-markdown';
+import { buildCommentTree } from '../src/comment-view-model';
+import './comment-panel.css';
+
+const paths: Record<string, string> = {
+  number: 'M5 3 3 21M15 3l-2 18M1 9h19M0 15h19',
+  color: 'm14 3 7 7-10 10H4v-7ZM11 6l7 7M3 21h6',
+  delete: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',
+  locate: 'M12 2v4M12 18v4M2 12h4M18 12h4M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0ZM14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+  resolve: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM7 12l3 3 7-7',
+  close: 'm6 6 12 12M6 18 18 6',
+  reply: 'M4 4v8a4 4 0 0 0 4 4h12m-5-5 5 5-5 5',
+  add: 'M12 5v14M5 12h14',
+};
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag); node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function icon(name: string): SVGSVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(svg.namespaceURI, 'path');
+  path.setAttribute('d', paths[name] ?? paths.reply); svg.append(path); return svg;
+}
+function button(label: string, action: () => void, glyph?: string): HTMLButtonElement {
+  const b = el('button', glyph ? 'lmp-icon' : 'lmp-link', glyph ? undefined : label);
+  b.type = 'button'; b.title = label; b.setAttribute('aria-label', label);
+  if (glyph) b.append(icon(glyph)); b.addEventListener('click', action); return b;
+}
+// Build only safe DOM nodes from Markdown; raw HTML and executable URL schemes remain text.
+type MarkdownNode = { type: string; value?: string; url?: string; alt?: string | null; ordered?: boolean | null; children?: MarkdownNode[] };
+function markdown(source: string, openLink: (href: string) => void): HTMLElement {
+  const root = el('div', 'lmp-markdown');
+  const render = (node: MarkdownNode): Node => {
+    if (node.type === 'text') return document.createTextNode(node.value ?? '');
+    if (node.type === 'html') return document.createTextNode(node.value ?? '');
+    const tags: Record<string, string> = { paragraph: 'p', strong: 'strong', emphasis: 'em', inlineCode: 'code', code: 'pre', blockquote: 'blockquote', list: node.ordered ? 'ol' : 'ul', listItem: 'li', break: 'br', heading: 'strong', thematicBreak: 'hr' };
+    if (node.type === 'link') {
+      const link = el('a');
+      if (node.url && !/^(javascript|data|vbscript):/i.test(node.url)) {
+        link.href = '#'; link.addEventListener('click', event => { event.preventDefault(); openLink(node.url!); });
+      }
+      for (const child of node.children ?? []) link.append(render(child)); return link;
+    }
+    if (node.type === 'image') return document.createTextNode(node.alt || node.url || '');
+    const target = document.createElement(tags[node.type] ?? 'span');
+    if (node.value) target.textContent = node.value;
+    for (const child of node.children ?? []) target.append(render(child));
+    return target;
+  };
+  for (const node of fromMarkdown(source).children) root.append(render(node)); return root;
+}
+
+export type Composer = { key: string; thread?: string; message?: string; replyTo?: string; from?: number; to?: number; source: string; body: string };
+export type CommentPanelState = { drafts: Composer[] };
+export class CommentPanel {
+  private readonly rail = el('aside', 'lmp-rail');
+  private readonly floating = el('aside', 'lmp-floating');
+  private readonly toggle: HTMLButtonElement;
+  private readonly error = el('p', 'lmp-error');
+  private active: string | undefined;
+  private filter = 'all';
+  private composer: Composer | undefined;
+  private readonly drafts = new Map<string, Composer>();
+  private tools: { thread: string; kind: 'number' | 'color' | 'delete' | 'deleteMessage'; message?: string } | undefined;
+  private readonly unsubscribe: () => void;
+  private floatPosition: { x: number; y: number } | undefined;
+  private drag: { dx: number; dy: number } | undefined;
+  private readonly onKey = (event: KeyboardEvent): void => { if (event.key === 'Escape') this.closeFloat(); };
+  private readonly onMove = (event: PointerEvent): void => {
+    if (!this.drag) return;
+    const x = Math.max(8, Math.min(window.innerWidth - Math.min(380, window.innerWidth - 16) - 8, event.clientX - this.drag.dx));
+    const y = Math.max(8, Math.min(window.innerHeight - 80, event.clientY - this.drag.dy));
+    this.floatPosition = { x, y }; this.floating.style.left = `${x}px`; this.floating.style.top = `${y}px`;
+  };
+  private readonly onUp = (): void => { this.drag = undefined; };
+  constructor(private readonly root: HTMLElement, private readonly controller: CommentController, private readonly openLink: (href: string) => void, state?: CommentPanelState, private readonly onDraftState: (state: CommentPanelState) => void = () => {}) {
+    for (const draft of state?.drafts ?? []) {
+      if (draft && typeof draft.key === 'string' && typeof draft.body === 'string' && typeof draft.source === 'string') this.drafts.set(draft.key, { ...draft });
+    }
+    this.rail.setAttribute('aria-label', '批注侧栏'); this.floating.setAttribute('aria-label', '批注浮窗'); this.floating.hidden = true;
+    this.toggle = button('显示或收起批注侧栏', () => { this.root.classList.toggle('lmp-sidebar-open'); this.toggle.setAttribute('aria-expanded', String(this.root.classList.contains('lmp-sidebar-open'))); }, 'reply');
+    this.toggle.classList.add('lmp-toggle'); this.toggle.setAttribute('aria-expanded', 'true');
+    root.classList.add('lmp-sidebar-open'); root.append(this.rail, this.floating, this.toggle);
+    this.error.setAttribute('role', 'alert');
+    this.unsubscribe = controller.subscribe(() => this.render());
+    window.addEventListener('keydown', this.onKey); window.addEventListener('pointermove', this.onMove); window.addEventListener('pointerup', this.onUp);
+    this.render();
+  }
+  getDraftState(): CommentPanelState { return { drafts: Array.from(this.drafts.values(), draft => ({ ...draft })) }; }
+  destroy(): void {
+    this.unsubscribe(); this.rail.remove(); this.floating.remove(); this.toggle.remove(); this.root.classList.remove('lmp-sidebar-open');
+    window.removeEventListener('keydown', this.onKey); window.removeEventListener('pointermove', this.onMove); window.removeEventListener('pointerup', this.onUp);
+  }
+  open(id: string): void {
+    const view = this.controller.getView();
+    const badge = Array.from(view?.dom.querySelectorAll<HTMLElement>('.lm-comment-badge') ?? []).find(node => node.dataset.commentThread === id);
+    if (badge) {
+      const rect = badge.getBoundingClientRect();
+      this.floatPosition = { x: Math.max(8, Math.min(window.innerWidth - Math.min(380, window.innerWidth - 16) - 8, rect.left)), y: Math.max(8, Math.min(window.innerHeight - 300, rect.bottom + 12)) };
+    }
+    this.active = id; this.composer = Array.from(this.drafts.values()).reverse().find(draft => draft.thread === id); this.tools = undefined; this.controller.select(id);
+    this.floating.hidden = false; this.render();
+  }
+  create(): void {
+    const range = this.controller.getView()?.state.selection.main;
+    if (!range || range.empty) { this.fail('请先在正文选择需要批注的文字或完整组件。'); return; }
+    this.active = undefined; this.tools = undefined;
+    this.composer = { key: 'new', from: range.from, to: range.to, source: this.controller.getSource(), body: this.drafts.get('new')?.body ?? '' };
+    this.drafts.set('new', this.composer);
+    this.floating.hidden = false; this.render(); this.floating.querySelector('textarea')?.focus();
+  }
+  private closeFloat(): void { this.floating.hidden = true; this.composer = undefined; this.tools = undefined; }
+  private fail(message: string): void { this.error.textContent = message; this.rail.prepend(this.error); this.root.classList.add('lmp-sidebar-open'); }
+  private run(action: () => void): void {
+    try {
+      if (this.controller.getModel().diagnostics.length) throw new Error('请先修复批注格式诊断，再修改讨论。');
+      action(); this.error.textContent = ''; this.error.remove(); this.render();
+    } catch (error) { this.fail(error instanceof Error ? error.message : String(error)); }
+  }
+  private compose(thread: CommentThread, message?: string, edit = false): void {
+    this.tools = undefined;
+    const key = `${edit ? 'edit' : 'reply'}:${thread.id}:${message ?? ''}`;
+    const previous = this.drafts.get(key);
+    this.composer = { key, thread: thread.id, ...(edit ? { message } : { replyTo: message }), source: this.controller.getSource(), body: previous?.body ?? (edit ? thread.messages.find(m => m.id === message)?.body ?? '' : '') };
+    this.drafts.delete(key); this.drafts.set(key, this.composer);
+    this.active = thread.id; this.render();
+    const surface = this.floating.hidden ? this.rail : this.floating;
+    surface.querySelector('textarea')?.focus();
+  }
+  private renderComposer(): HTMLElement {
+    const draft = this.composer!;
+    const form = el('form', 'lmp-composer');
+    const textarea = el('textarea'); textarea.placeholder = draft.message ? '编辑评论…' : '补充一条回复…'; textarea.value = draft.body; textarea.rows = 3; textarea.required = true;
+    textarea.setAttribute('aria-label', draft.message ? '编辑评论' : '评论内容'); textarea.dataset.draftKey = draft.key;
+    textarea.addEventListener('input', () => {
+      draft.body = textarea.value;
+      this.onDraftState(this.getDraftState());
+      for (const other of Array.from(this.root.querySelectorAll<HTMLTextAreaElement>('textarea[data-draft-key]'))) {
+        if (other !== textarea && other.dataset.draftKey === draft.key) other.value = draft.body;
+      }
+    });
+    const submit = el('button', 'lmp-submit', draft.message ? '保存' : draft.thread ? '回复' : '添加批注'); submit.type = 'submit';
+    const cancel = button('取消', () => { this.drafts.delete(draft.key); this.composer = undefined; this.render(); });
+    form.append(textarea, el('span', 'lmp-hint', 'Markdown · Ctrl/⌘ + Enter 发送'), cancel, submit);
+    textarea.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); form.requestSubmit(); } });
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      draft.body = textarea.value;
+      this.run(() => {
+        if (!draft.body.trim()) throw new Error('请输入评论内容。');
+        if (!draft.thread && draft.source !== this.controller.getSource()) throw new Error('正文已变化，请重新选择批注位置；草稿仍保留在这里。');
+        if (draft.message && draft.source !== this.controller.getSource()) throw new Error('正文已变化，请重新打开编辑；草稿仍保留在这里。');
+        if (draft.message) this.controller.edit(draft.thread!, draft.message, draft.body);
+        else if (draft.thread) this.controller.reply({ thread: draft.thread, id: `c${crypto.randomUUID().replaceAll('-', '')}`, ...(draft.replyTo ? { replyTo: draft.replyTo } : {}), body: draft.body, at: new Date().toISOString() });
+        else {
+          const id = `t${crypto.randomUUID().replaceAll('-', '')}`;
+          this.controller.create(draft.from!, draft.to!, { thread: id, id: `c${crypto.randomUUID().replaceAll('-', '')}`, body: draft.body, at: new Date().toISOString() }); this.active = id;
+        }
+        this.drafts.delete(draft.key); this.composer = undefined;
+      });
+    }); return form;
+  }
+  private renderTools(thread: CommentThread): HTMLElement {
+    const tools = this.tools!; const form = el('form', 'lmp-tool-form');
+    if (tools.kind === 'delete' || tools.kind === 'deleteMessage') {
+      form.append(el('p', '', tools.kind === 'delete' ? '删除整个讨论及其全部回复？' : '删除这条评论？'));
+    }
+    const input = el('input');
+    if (tools.kind === 'number') { input.type = 'number'; input.min = '1'; input.step = '1'; input.value = String(thread.displayNumber); input.setAttribute('aria-label', '批注编号'); form.append(input); }
+    if (tools.kind === 'color') { input.type = 'color'; input.value = thread.color ?? '#b06d12'; input.setAttribute('aria-label', '批注颜色'); form.append(input); }
+    const submit = el('button', 'lmp-submit', tools.kind.startsWith('delete') ? '确认删除' : '保存'); submit.type = 'submit';
+    form.append(button('取消', () => { this.tools = undefined; this.render(); }), submit);
+    form.addEventListener('submit', e => { e.preventDefault(); this.run(() => {
+      if (tools.kind === 'number') this.controller.renumber(thread.id, input.value);
+      if (tools.kind === 'color') this.controller.setColor(thread.id, input.value);
+      if (tools.kind === 'delete') {
+        this.controller.deleteThread(thread.id);
+        for (const [key, draft] of this.drafts) if (draft.thread === thread.id) this.drafts.delete(key);
+        if (this.active === thread.id) this.closeFloat();
+      }
+      if (tools.kind === 'deleteMessage') this.controller.deleteMessage(thread.id, tools.message!);
+      this.tools = undefined;
+    }); }); return form;
+  }
+  private card(thread: CommentThread, floating = false): HTMLElement {
+    const card = el('article', `lmp-thread${thread.id === this.active ? ' is-active' : ''}`); card.dataset.threadId = thread.id;
+    const header = el('header', 'lmp-thread-head');
+    header.append(el('span', 'lmp-number', String(thread.displayNumber)), el('span', `lmp-status${thread.status === 'resolved' ? ' is-resolved' : ''}`, thread.orphan ? '锚点丢失' : thread.status === 'resolved' ? '已解决' : '未解决'));
+    const tools = el('div', 'lmp-headtools');
+    const showTool = (kind: 'number' | 'color' | 'delete'): void => { this.tools = { thread: thread.id, kind }; this.render(); };
+    const color = button('更改颜色', () => showTool('color'), 'color'); color.style.color = thread.color ?? '#b06d12';
+    tools.append(button('更改编号', () => showTool('number'), 'number'), color, button('删除讨论', () => showTool('delete'), 'delete'), button(thread.orphan ? '将讨论绑定到当前正文选区' : '定位正文', () => this.run(() => {
+      if (thread.orphan) { const r = this.controller.getView()?.state.selection.main; if (!r || r.empty) throw new Error('请先选择新的正文目标。'); this.controller.reattach(thread.id, r.from, r.to); }
+      this.active = thread.id; this.controller.select(thread.id, true);
+    }), 'locate'), button(thread.status === 'resolved' ? '重新打开' : '标记已解决', () => this.run(() => this.controller.setStatus(thread.id, thread.status === 'resolved' ? 'open' : 'resolved')), 'resolve'));
+    if (floating) tools.append(button('关闭浮窗', () => this.closeFloat(), 'close'));
+    header.append(tools); card.append(header);
+    const quote = button(thread.quote ?? '锚点已丢失，选择正文后点击重新绑定', () => { this.active = thread.id; this.controller.select(thread.id, true); this.render(); }); quote.className = 'lmp-quote'; card.append(quote);
+    if (this.tools?.thread === thread.id) card.append(this.renderTools(thread));
+    const projection = buildCommentTree({ ...this.controller.getModel(), threads: [thread], diagnostics: [] }).find(n => n.kind === 'thread');
+    const messages = el('div', 'lmp-messages');
+    const renderMessage = (node: NonNullable<typeof projection>): HTMLElement => {
+      const message = thread.messages.find(m => m.id === node.messageId)!;
+      const row = el('section', 'lmp-message');
+      const avatar = el('span', `lmp-avatar${message.legacy ? ' is-legacy' : ''}`, message.author?.slice(0, 1) ?? '匿');
+      const main = el('div', 'lmp-message-main'); const meta = el('div', 'lmp-meta');
+      meta.append(el('strong', '', message.author || '匿名'));
+      if (message.legacy) meta.append(el('span', 'lmp-legacy', '旧旁注'));
+      if (message.at) { const time = el('time', '', message.at.match(/T(\d{2}:\d{2})/)?.[1] ?? message.at); time.dateTime = message.at; time.title = message.at; meta.append(time); }
+      main.append(meta, markdown(message.body, this.openLink));
+      const actions = el('div', 'lmp-actions');
+      actions.append(button('编辑', () => this.compose(thread, message.id, true)), button('删除', () => { this.tools = { thread: thread.id, kind: 'deleteMessage', message: message.id }; this.render(); }), button('↳ 回复', () => this.compose(thread, message.id)));
+      main.append(actions); row.append(avatar, main);
+      if (node.children.length) { const nested = el('div', 'lmp-replies'); nested.append(...node.children.map(renderMessage)); row.append(nested); }
+      return row;
+    };
+    messages.append(...(projection?.children ?? []).map(renderMessage)); card.append(messages);
+    if (this.composer?.thread === thread.id) card.append(this.renderComposer());
+    else { const reply = button('↳ 补充一条回复', () => this.compose(thread)); reply.classList.add('lmp-add-reply'); card.append(reply); }
+    return card;
+  }
+  private render(): void {
+    this.onDraftState(this.getDraftState());
+    const model = this.controller.getModel(); const scroll = this.rail.querySelector('.lmp-list')?.scrollTop ?? 0;
+    const header = el('header', 'lmp-rail-head'); const top = el('div', 'lmp-rail-top');
+    top.append(el('h2', '', '批注侧栏'), el('span', 'lmp-count', `${model.threads.filter(t => t.status !== 'resolved').length} 未解决 · ${model.threads.filter(t => t.status === 'resolved').length} 已解决`), button('添加批注', () => this.create(), 'add'));
+    const tabs = el('div', 'lmp-tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', '筛选批注');
+    for (const [value, label] of [['all', '全部'], ['open', '未解决'], ['resolved', '已解决']]) {
+      const tab = button(label, () => { this.filter = value; this.render(); }); tab.setAttribute('role', 'tab'); tab.setAttribute('aria-selected', String(this.filter === value)); tabs.append(tab);
+    }
+    header.append(top, tabs);
+    const list = el('div', 'lmp-list');
+    const threads = model.threads.filter(t => this.filter === 'all' || (this.filter === 'open' ? t.status !== 'resolved' : t.status === 'resolved'));
+    list.append(...threads.map(t => this.card(t)));
+    if (!threads.length) list.append(el('p', 'lmp-empty', model.threads.length ? '没有符合条件的批注。' : '选择正文后，点击 + 添加批注。'));
+    this.rail.replaceChildren(header, list); list.scrollTop = scroll;
+    if (model.diagnostics.length) this.rail.prepend(el('p', 'lmp-error', model.diagnostics.join('；')));
+    if (this.error.textContent) this.rail.prepend(this.error);
+    if (!this.floating.hidden) {
+      const thread = model.threads.find(t => t.id === this.active);
+      if (!thread && !this.composer) { this.closeFloat(); return; }
+      const handle = el('div', 'lmp-drag', '⠿ 拖动定位'); handle.tabIndex = 0; handle.setAttribute('role', 'button'); handle.setAttribute('aria-label', '移动浮窗，方向键调整');
+      handle.addEventListener('pointerdown', e => { if (e.button !== 0) return; const r = this.floating.getBoundingClientRect(); this.drag = { dx: e.clientX - r.left, dy: e.clientY - r.top }; e.preventDefault(); });
+      handle.addEventListener('keydown', e => { const delta = e.shiftKey ? 20 : 5; const dirs: Record<string, number[]> = { ArrowLeft: [-delta, 0], ArrowRight: [delta, 0], ArrowUp: [0, -delta], ArrowDown: [0, delta] }; const d = dirs[e.key]; if (!d) return; e.preventDefault(); const r = this.floating.getBoundingClientRect(); this.drag = { dx: 0, dy: 0 }; this.onMove({ clientX: r.left + d[0], clientY: r.top + d[1] } as PointerEvent); this.drag = undefined; });
+      this.floating.replaceChildren(handle);
+      if (thread) this.floating.append(this.card(thread, true));
+      else { const head = el('header', 'lmp-thread-head', '添加批注'); head.append(button('关闭浮窗', () => this.closeFloat(), 'close')); this.floating.append(head, this.renderComposer()); }
+      if (this.floatPosition) { this.floating.style.left = `${this.floatPosition.x}px`; this.floating.style.top = `${this.floatPosition.y}px`; }
+    }
+  }
+}

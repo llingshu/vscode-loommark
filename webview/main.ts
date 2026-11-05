@@ -4,6 +4,7 @@ import '@llingshu/loommark-core/style.css';
 import './vscode-theme.css';
 import type { HostToWebview, PerformanceEvent, WebviewToHost } from '../src/protocol';
 import { CommentSyncState } from '../src/comment-sync-state';
+import { CommentPanel, type CommentPanelState } from './comment-panel';
 
 declare function acquireVsCodeApi<State>(): {
   postMessage(message: WebviewToHost): void;
@@ -12,6 +13,7 @@ declare function acquireVsCodeApi<State>(): {
 };
 
 type SavedState = {
+  commentPanel?: CommentPanelState;
   text: string;
   documentRevision: number;
   outlineCollapsed?: boolean;
@@ -39,6 +41,8 @@ const perfLog = (phase: string, detail = ''): void => {
 };
 perfLog('script-start');
 const savedState = vscode.getState();
+let lastEditorState = savedState;
+let commentPanelState = savedState?.commentPanel;
 const root: HTMLElement = (() => {
   const candidate = document.getElementById('loommark-root');
   if (!candidate) throw new Error('Missing #loommark-root element');
@@ -46,6 +50,7 @@ const root: HTMLElement = (() => {
 })();
 
 let editor: LoomMarkEditor | undefined;
+let commentPanel: CommentPanel | undefined;
 let commentSync = new CommentSyncState();
 let pendingCommentSelections = new Map<number, true>();
 let applyingHostSnapshot = false;
@@ -160,6 +165,8 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
     pendingCommentSelections.clear();
     commentSync = new CommentSyncState();
     initialized = true;
+    commentPanelState = commentPanel?.getDraftState() ?? commentPanelState;
+    commentPanel?.destroy();
     editor?.destroy();
     const editorStartedAt = performance.now();
     editor = createLoomMarkEditor(root, {
@@ -191,11 +198,12 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
         });
       },
       onStateChange(state) {
-        vscode.setState(state);
+        lastEditorState = { ...state, commentPanel: commentPanelState };
+        vscode.setState(lastEditorState);
       },
       comments: {
         onOpen(thread) {
-          vscode.postMessage({ type: 'commentOpen', threadId: thread.id });
+          commentPanel?.open(thread.id);
         },
       },
       extensions: [
@@ -204,6 +212,10 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
           if (update.docChanged && !applyingHostSnapshot) commentSync.markLocalChange();
         }),
       ],
+    });
+    if (editor.comments) commentPanel = new CommentPanel(root, editor.comments, href => vscode.postMessage({ type: 'openLink', href, wiki: false }), commentPanelState, state => {
+      commentPanelState = state;
+      if (lastEditorState) vscode.setState({ ...lastEditorState, commentPanel: state });
     });
     perfLog('editor-created', `duration=${Math.round(performance.now() - editorStartedAt)}ms`);
     root.append(connectionWarning);
@@ -243,6 +255,8 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
     sendCommentSelection(message.requestId);
   } else if (message.type === 'cancelCommentSelection') {
     pendingCommentSelections.delete(message.requestId);
+  } else if (message.type === 'composeComment') {
+    commentPanel?.create();
   } else if (message.type === 'selectComment') {
     editor?.comments?.select(message.threadId, true);
   } else if (message.type === 'linkOpenResult') {

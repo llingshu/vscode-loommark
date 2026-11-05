@@ -27,6 +27,7 @@ export type HostToWebview =
   | { type: 'requestCommentSelection'; requestId: number }
   | { type: 'cancelCommentSelection'; requestId: number }
   | { type: 'selectComment'; threadId: string }
+  | { type: 'composeComment' }
   | { type: 'wikiFilesChanged'; wikiFiles: string[] }
   | { type: 'linkOpenResult'; href: string; status: 'opened' | 'error'; resolvedUri?: string; error?: string }
   | { type: 'requestDiagnostics' }

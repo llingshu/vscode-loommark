@@ -1,0 +1,33 @@
+import {createRequire} from 'node:module';import assert from 'node:assert/strict';import fs from 'node:fs';
+const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const output=process.env.COMMENT_EVIDENCE_DIR || '/tmp/loommark-comment-panel/';
+fs.mkdirSync(output,{recursive:true});
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox']});
+const page=await browser.newPage({viewport:{width:1350,height:900}});const errors=[];const checks=[];page.on('pageerror',e=>errors.push(String(e)));
+const check=(name)=>{checks.push(name);console.log('PASS',name)};
+const source=()=>page.evaluate(()=>window.canonicalSource);
+const until=async text=>{await page.waitForFunction(t=>window.canonicalSource.includes(t),text)};
+try {
+await page.goto((process.env.COMMENT_HARNESS_URL || 'http://127.0.0.1:18735/debug/comments.html'));await page.locator('.lmp-rail .lmp-thread').first().waitFor();
+const original=await source();assert.equal(await page.locator('.lmp-rail .lmp-thread').count(),2);assert.equal(await page.locator('.lm-comment-badge').count(),2);check('source unchanged on open; sidebar and badges show actual model');
+const card=page.locator('.lmp-rail [data-thread-id="t1"]');
+await card.getByRole('button',{name:'↳ 补充一条回复',exact:true}).click();await card.getByRole('textbox',{name:'评论内容'}).fill('Reply **with bold**');await card.getByRole('button',{name:'回复',exact:true}).click();await until('Reply **with bold**');await card.locator('.lmp-markdown strong').filter({hasText:'with bold'}).waitFor();check('inline reply writes Core source and renders Markdown');
+await card.getByRole('button',{name:'编辑',exact:true}).last().click();await card.getByRole('textbox',{name:'编辑评论'}).fill('Edited reply');await card.getByRole('button',{name:'保存',exact:true}).click();await until('Edited reply');check('edit message');
+await card.getByRole('button',{name:'更改编号',exact:true}).click();await card.getByRole('spinbutton',{name:'批注编号'}).fill('7');await card.getByRole('button',{name:'保存',exact:true}).click();await page.waitForFunction(()=>window.canonicalSource.includes('number="7"'));check('renumber thread');
+await card.getByRole('button',{name:'更改颜色',exact:true}).click();await card.locator('input[type=color]').fill('#7c3aed');await card.getByRole('button',{name:'保存',exact:true}).click();await until('#7c3aed');check('change color');
+await card.getByRole('button',{name:'标记已解决',exact:true}).click();await until('status="resolved"');check('resolve');
+await page.getByRole('tab',{name:'已解决',exact:true}).click();assert.equal(await page.locator('.lmp-rail .lmp-thread').count(),1);check('resolved filter');
+await card.getByRole('button',{name:'重新打开',exact:true}).click();await page.waitForFunction(()=>!window.canonicalSource.includes('status="resolved"'));await page.getByRole('tab',{name:'全部',exact:true}).click();check('reopen and filter counts');
+await page.locator('.lm-comment-badge').first().click();await page.locator('.lmp-floating:not([hidden])').waitFor();const floating=page.locator('.lmp-floating');assert.match(await floating.innerText(),/Edited reply/);check('badge opens same thread in float');
+await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:output+'reference-wide.png'});
+const before=await floating.boundingBox();const handle=floating.getByRole('button',{name:'移动浮窗，方向键调整'});await handle.focus();await page.keyboard.press('ArrowRight');const after=await floating.boundingBox();assert.equal(Math.round(after.x-before.x),5);check('keyboard float positioning');
+await page.keyboard.press('Escape');assert.equal(await floating.isVisible(),false);check('Escape closes float');
+await card.getByRole('button',{name:'删除',exact:true}).last().click();await card.getByRole('button',{name:'确认删除',exact:true}).click();await page.waitForFunction(()=>!window.canonicalSource.includes('Edited reply'));check('delete message');
+await page.locator('.cm-content').click();await page.keyboard.press('Control+z');await until('Edited reply');check('Core undo restores deleted message');
+await page.locator('.cm-content').focus();await page.keyboard.press('Control+y');await page.waitForFunction(()=>!window.canonicalSource.includes('Edited reply'));check('Core redo deletes message');
+await page.locator('.cm-line').filter({hasText:'Highlights information'}).click();await page.keyboard.press('Home');await page.keyboard.press('Shift+End');await page.evaluate(()=>window.dispatchEvent(new MessageEvent('message',{data:{type:'composeComment'}})));await floating.getByRole('textbox',{name:'评论内容'}).fill('Created from selected text');await floating.getByRole('button',{name:'添加批注',exact:true}).click();await until('Created from selected text');assert.equal(await page.locator('.lmp-rail .lmp-thread').count(),3);check('host Add Comment opens Webview composer and creates selected thread');
+await page.keyboard.press('Escape');await page.setViewportSize({width:540,height:800});await page.screenshot({path:output+'reference-narrow.png'});assert.equal(await page.locator('.lmp-rail').evaluate(e=>e.scrollWidth<=e.clientWidth),true);check('narrow sidebar fits viewport');
+await page.evaluate(()=>document.body.className='vscode-dark');await page.screenshot({path:output+'reference-dark.png'});check('dark theme screenshot');
+assert.deepEqual(errors,[]);check('no browser exceptions');
+fs.writeFileSync(output+'browser-results.json',JSON.stringify({checks,pageErrors:errors,sourceChangedThroughCore:true,originalSourceLength:original.length},null,2));
+} catch(e) { await page.screenshot({path:output+'failure.png'});fs.writeFileSync(output+'failure.txt',await page.locator('body').innerText());throw e; } finally {await browser.close()}

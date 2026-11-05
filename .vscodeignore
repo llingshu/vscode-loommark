@@ -6,6 +6,7 @@
 .devguard-owner.json
 artifacts/**
 docs/**
+debug/**
 image/**
 node_modules/**
 out/**

@@ -2,7 +2,6 @@ import * as vscode from 'vscode';
 import { randomUUID } from 'node:crypto';
 import {
   appendComment,
-  createCommentThread,
   deleteComment,
   deleteCommentThread,
   editComment,
@@ -255,23 +254,7 @@ export class CommentTreeProvider implements vscode.TreeDataProvider<CommentTreeN
   private async addComment(): Promise<void> {
     const active = this.requireActive();
     if (!active) return;
-    const version = active.document.version;
-    let selection = await this.requestSelection(active.panel);
-    if (active.document.getText() !== selection.source) {
-      throw new Error('The Markdown changed while reading the selection. Run Add Comment again.');
-    }
-    if (selection.from === selection.to) throw new Error('Select text or a complete block before adding a comment.');
-    const body = await vscode.window.showInputBox({ prompt: 'New comment', placeHolder: 'Write a comment' });
-    if (body === undefined) return;
-    const latest = await this.requestSelection(active.panel);
-    if (latest.source !== selection.source || active.document.getText() !== latest.source) {
-      throw new Error('The Markdown changed while the comment dialog was open. Run Add Comment again.');
-    }
-    selection = latest;
-    const next = createCommentThread(selection.source, selection.from, selection.to, {
-      id: newId('c'), thread: newId('t'), body,
-    });
-    await this.applySource(active.document, next, version, selection.source);
+    await active.panel.webview.postMessage({ type: 'composeComment' } satisfies HostToWebview);
   }
 
   private async reattachThread(argument: unknown): Promise<void> {
