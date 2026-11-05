@@ -134,11 +134,11 @@ Open a legacy `<<<...>>>` document, a modern threaded-comment document, and a ma
 
 Run `npm run check`, protocol/provider Node tests, then launch the extension host against fixtures and verify all acceptance paths from the spec, including undo/redo and reload.
 
-- [ ] **Step 4: Build exact local Core dependency and VSIX**
+- [x] **Step 4: Build exact local Core dependency and VSIX**
 
 Link the local Core 0.2.0 checkout into this worktree for compilation; build through `guarding-development-work/scripts/capped.sh`. Package with the existing `--no-dependencies` mode after confirming esbuild has bundled Core into both host and Webview outputs.
 
-- [ ] **Step 5: Probe and deliver the VSIX**
+- [x] **Step 5: Probe and deliver the VSIX**
 
 Inspect the VSIX manifest and bundle contents for Core 0.2.0 thread APIs, controller, Tree View and commands; record SHA-256 and smoke-test results. Deliver the package path and manual VS Code test steps; do not publish or install automatically.
 
