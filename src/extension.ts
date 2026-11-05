@@ -11,6 +11,7 @@ import {
 } from '@llingshu/loommark-core/pure';
 import type { BackgroundConfiguration, CardImageConfiguration, EditorConfiguration, HostToWebview, OutlineMode, EditorTheme, TableMode, TableStyle, OrderedListStyle, CardMode, PerformanceEvent } from './protocol';
 import { CARD_MODE_ORDER, isWebviewMessage } from './protocol';
+import { CommentTreeProvider } from './comment-view';
 
 const viewType = 'loommark.editor';
 
@@ -29,7 +30,13 @@ type LifecycleEvent = {
 };
 
 export function activate(context: vscode.ExtensionContext): void {
-  const provider = new LoomMarkProvider(context);
+  const commentTree = new CommentTreeProvider();
+  const commentTreeView = vscode.window.createTreeView('loommark.comments', {
+    treeDataProvider: commentTree,
+    showCollapseAll: true,
+  });
+  commentTree.attachTreeView(commentTreeView);
+  const provider = new LoomMarkProvider(context, commentTree);
   const outlineProvider = new MarkdownOutlineTree();
   const syncAssociation = () => syncDefaultEditorAssociation().catch((error: unknown) => {
     console.error('LoomMark could not update the default editor association.', error);
@@ -79,6 +86,9 @@ export function activate(context: vscode.ExtensionContext): void {
       treeDataProvider: outlineProvider,
       showCollapseAll: true,
     }),
+    commentTreeView,
+    commentTree,
+    ...commentTree.registerCommands(),
     vscode.commands.registerCommand('loommark.revealHeading', async (ordinal: number) => {
       await provider.revealHeading(ordinal);
     }),
@@ -398,8 +408,6 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
   activeDocumentUri: vscode.Uri | undefined;
   private activePanel: vscode.WebviewPanel | undefined;
   private readonly panelsByDocument = new Map<string, vscode.WebviewPanel>();
-  private readonly commentSelections = new WeakMap<vscode.WebviewPanel, { from: number; to: number }>();
-  private readonly openedCommentThreads = new WeakMap<vscode.WebviewPanel, string>();
   private readonly panelIds = new WeakMap<vscode.WebviewPanel, number>();
   private nextPanelId = 1;
   private readonly resolvedDocumentCounts = new Map<string, number>();
@@ -410,7 +418,7 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
   private reconnectingRestoredEditors: Promise<void> | undefined;
   readonly onDidChangeActiveDocument = this.activeDocumentEmitter.event;
 
-  constructor(private readonly context: vscode.ExtensionContext) {}
+  constructor(private readonly context: vscode.ExtensionContext, private readonly commentTree: CommentTreeProvider) {}
 
   async resolveCustomTextEditor(
     document: vscode.TextDocument,
@@ -593,12 +601,13 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
         }
         return;
       }
-      if (raw.type === 'commentSelectionChanged') {
-        this.commentSelections.set(panel, { from: raw.from, to: raw.to });
+      if (raw.type === 'commentOpen') {
+        this.setActiveDocument(document, panel);
+        void this.commentTree.revealThread(raw.threadId);
         return;
       }
-      if (raw.type === 'commentOpen') {
-        this.openedCommentThreads.set(panel, raw.threadId);
+      if (raw.type === 'commentSelection') {
+        this.commentTree.acceptSelection(panel, raw);
         return;
       }
       if (raw.type === 'pasteImage') {
@@ -649,6 +658,7 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
     const documentSubscription = vscode.workspace.onDidChangeTextDocument(async (event) => {
       if (event.document.uri.toString() !== document.uri.toString()) return;
       documentRevision = event.document.version;
+      this.commentTree.updateDocument(event.document);
       if (!ready || applyingClientEdit) return;
       await post({ type: 'documentChanged', text: event.document.getText(), documentRevision });
     });
@@ -704,6 +714,7 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
         this.activePanel = undefined;
         this.activeDocumentEmitter.fire(undefined);
       }
+      this.commentTree.clearPanel(panel);
       if (this.panelsByDocument.get(documentKey) === panel) {
         this.panelsByDocument.delete(documentKey);
       }
@@ -844,6 +855,7 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
   private setActiveDocument(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
     this.activeDocumentUri = document.uri;
     this.activePanel = panel;
+    this.commentTree.setActiveDocument(document, panel);
     this.activeDocumentEmitter.fire(document);
   }
 

@@ -2,13 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isWebviewMessage } from '../src/protocol.ts';
 
-test('accepts CodeMirror selection offsets for a comment target', () => {
-  assert.equal(isWebviewMessage({ type: 'commentSelectionChanged', from: 3, to: 8 }), true);
+test('accepts a current-source selection response for a comment target', () => {
+  assert.equal(isWebviewMessage({ type: 'commentSelection', requestId: 1, from: 3, to: 8, source: '0123456789' }), true);
 });
 
-test('rejects invalid CodeMirror selection offsets', () => {
-  for (const [from, to] of [[-1, 2], [3, 2], [1.5, 3], [Number.MAX_SAFE_INTEGER + 1, 4]]) {
-    assert.equal(isWebviewMessage({ type: 'commentSelectionChanged', from, to }), false);
+test('rejects invalid or out-of-source selection offsets', () => {
+  for (const candidate of [
+    { requestId: 1, from: -1, to: 2, source: 'abc' },
+    { requestId: 1, from: 3, to: 2, source: 'abc' },
+    { requestId: 1, from: 1.5, to: 3, source: 'abc' },
+    { requestId: 1, from: 3, to: 9, source: 'abc' },
+    { requestId: 0, from: 1, to: 2, source: 'abc' },
+    { requestId: 1, from: 1, to: 2, source: 12 },
+  ]) {
+    assert.equal(isWebviewMessage({ type: 'commentSelection', ...candidate }), false);
   }
 });
 

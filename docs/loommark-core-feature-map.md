@@ -1,0 +1,21 @@
+# LoomMark Core 0.2.0 in the VS Code extension
+
+This map describes the extension's host integration. Core owns Markdown parsing and editor
+decorations; the extension supplies VS Code services and document transactions.
+
+| Core capability | VS Code integration | State |
+| --- | --- | --- |
+| `createLoomMarkEditor` and `EditorConfiguration` | Webview editor creation; table/list modes, heading cards, themes, sync, cursor/viewport state | Existing integration retained |
+| Markdown ranges and decorations | Tables, lists, headings, links, math, images, code blocks and source-aware editing | Core editor bundle |
+| `createShironeEditorExtensions({ mode: 'wysiwyg' })` | Added to the editor extension set for closed Shirone component previews and source reveal | Enabled |
+| `/pure` `parseComments` | Host Comments Tree is rebuilt from the authoritative `TextDocument` | Enabled |
+| `/pure` comment source mutations | Add, reply, edit/delete, resolve/reopen, color, renumber, delete thread, reattach orphaned threads to a selection; changes go through `WorkspaceEdit` | Enabled |
+| Main-entry `comments` controller | Hides comment metadata in the editor surface, marks targets, shows number badges, and reports badge activation | Enabled |
+| Legacy `<<<...>>>` comment parsing | Core maps old annotations into the comment model and keeps them visible in the new editor | Enabled; no automatic migration |
+| VS Code image and link services | Image paste, local/remote resource URLs, Wiki completion/navigation remain in the extension host | Host-owned and retained |
+| Core reader hooks (`bindCommentReader`, `decorateReaderComments`) | No separate static reader exists in this extension; not used | Not applicable |
+| Shirone custom `renderComponent` / `renderFencedCode` callbacks | The extension currently relies on Core's built-in component preview and its existing Markdown code-block renderer; it does not inject a separate custom syntax-highlighting renderer into Shirone | Not supplied |
+
+Core's source package is `0.2.0` and is consumed from the sibling local checkout for this local-only
+candidate because it has not been published to the remote npm registry. The production Webview and
+extension bundles include Core; the VSIX does not load TeamWiki code or require its runtime.

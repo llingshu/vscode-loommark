@@ -39,7 +39,7 @@
 
 **Interfaces:**
 - Consumes: Core `createLoomMarkEditor`, `createShironeEditorExtensions`, `CommentThread`, `CommentModel`.
-- Produces: editor initialization with `comments.onOpen(thread)` and a `commentSelectionChanged` Webview message carrying UTF-16 `from`/`to` offsets.
+- Produces: editor initialization with `comments.onOpen(thread)` and a request/response selection protocol carrying UTF-16 `from`/`to` offsets plus the Webview's current source snapshot.
 
 - [x] **Step 1: Add protocol tests for the new Webview messages**
 
@@ -51,11 +51,11 @@ Run the focused Node test file introduced alongside `src/protocol.ts`; expected 
 
 - [x] **Step 3: Add typed selection and open-thread messages**
 
-Modify `src/protocol.ts` with `commentSelectionChanged { from, to }` and `commentOpen { threadId }`; validate safe integer ranges and non-empty IDs in `isWebviewMessage`.
+Modify `src/protocol.ts` with `requestCommentSelection { requestId }`, `commentSelection { requestId, from, to, source }`, and `commentOpen { threadId }`; validate safe integer ranges and non-empty IDs in `isWebviewMessage`.
 
 - [x] **Step 4: Initialize the Core controller and WYSIWYG extension**
 
-In `webview/main.ts`, replace `annotationExtension()` with `comments: { onOpen }` and `extensions: [createShironeEditorExtensions({ mode: 'wysiwyg' }), EditorView.updateListener.of(...)]`. Send selection changes only when `selectionSet` changes. Keep `onSync`, image/link handlers, restored state, and configuration wiring unchanged.
+In `webview/main.ts`, replace `annotationExtension()` with `comments: { onOpen }` and `extensions: [createShironeEditorExtensions({ mode: 'wysiwyg' })]`. On `requestCommentSelection`, reply with the current Core editor selection and full source snapshot. Keep `onSync`, image/link handlers, restored state, and configuration wiring unchanged.
 
 - [x] **Step 5: Verify old annotation rendering is no longer loaded**
 
@@ -66,45 +66,46 @@ Build the Webview bundle and inspect its metafile for the Core comment controlle
 ### Task 2: Add a document-scoped Comments Tree View and source operations
 
 **Files:**
-- Create: `src/comment-view.ts` (TreeDataProvider, thread/message item model, document binding)
+- Create: `src/comment-view-model.ts` (pure Core model to Tree item projection)
+- Create: `src/comment-view.ts` (TreeDataProvider, document binding)
 - Modify: `src/extension.ts` (register provider, commands, active document routing, editor messaging)
 - Modify: `src/protocol.ts` (host message to reveal/select a thread)
 - Modify: `package.json` (view and command contributions)
-- Test: `test/comment-view.test.mjs` (Tree item ordering, labels, empty/orphan/diagnostic states)
+- Test: `test/comment-view.test.mjs` (Tree item ordering, reply nesting, labels, empty/orphan/diagnostic states)
 
 **Interfaces:**
 - Consumes: Core `/pure` `parseComments`, `createCommentThread`, `appendComment`, `editComment`, `deleteComment`, `deleteCommentThread`, `setThreadStatus`, `setCommentColor`, `renumberComment`.
 - Produces: a provider that binds one active `TextDocument` and emits host messages `selectComment { threadId }`; commands apply Core-returned source using a single full-document `WorkspaceEdit` and `applyEdit`.
 
-- [ ] **Step 1: Write Tree View model tests**
+- [x] **Step 1: Write Tree View model tests**
 
 Test open/resolved labels, reply nesting/order, orphan/diagnostic state, and safe handling of duplicate IDs using `parseComments` fixtures.
 
-- [ ] **Step 2: Run focused tests and verify failure**
+- [x] **Step 2: Run focused tests and verify failure**
 
 Run `node --test test/comment-view.test.mjs`; expected failure is missing provider/item model.
 
-- [ ] **Step 3: Implement `CommentTreeDataProvider`**
+- [x] **Step 3: Implement `CommentTreeDataProvider`**
 
-Create root thread items sorted by display number/source position and child message items preserving Core message order. Use quoted target text as description; show status and diagnostic/orphan context without mutating source.
+Create root thread items sorted by display number/source position and nest replies below their `replyTo` message while preserving Core order. Treat missing/cyclic reply parents as root messages. Use quoted target text as description; show status and diagnostic/orphan context without mutating source. Keep projection pure in `comment-view-model.ts` so it can be tested without the VS Code runtime.
 
-- [ ] **Step 4: Bind provider to active custom editor/document lifecycle**
+- [x] **Step 4: Bind provider to active custom editor/document lifecycle**
 
 On custom editor activation, set its document and panel; on document text change, parse the authoritative document and refresh the provider. On dispose, clear active binding only if it still points to that panel. Do not store thread state globally by ID alone.
 
-- [ ] **Step 5: Implement host mutation helper**
+- [x] **Step 5: Implement host mutation helper**
 
 Add one helper that takes `(document, nextSource)`, computes `singleSplice`, applies a `WorkspaceEdit` to that URI, and refreshes only after a successful edit. Reject mutations if Core reports diagnostics that make the target ambiguous.
 
-- [ ] **Step 6: Implement create/reply/edit/delete/status/color/renumber commands**
+- [x] **Step 6: Implement create/reply/edit/delete/status/color/renumber/reattach commands**
 
 Create uses the latest selection offsets reported by that panel, prompts for body, creates stable IDs, and calls `createCommentThread`. Other commands use Core `/pure` APIs with the selected thread/message; prompt only for body, color, or number as needed. Each command produces one undoable edit.
 
-- [ ] **Step 7: Implement Tree View open/reveal behavior**
+- [x] **Step 7: Implement Tree View open/reveal behavior**
 
 Selecting a thread or message sends `selectComment` to the owning Webview; message clicks resolve to the parent thread anchor. Webview handles this with `editor.comments?.select(threadId, true)`. Core badge `onOpen` reveals/selects the corresponding Tree View item.
 
-- [ ] **Step 8: Verify custom-editor command routing**
+- [ ] **Step 8: Verify custom-editor command routing** (manual VS Code smoke test remains for the user)
 
 Use the VS Code extension host to test two open LoomMark documents, selection creation, reply, status, undo, and switching active editor. Confirm no operation edits the wrong URI.
 
@@ -121,15 +122,15 @@ Use the VS Code extension host to test two open LoomMark documents, selection cr
 - Consumes: Tasks 1–2 public protocol, host commands, and Core 0.2.0 APIs.
 - Produces: local VSIX built from the exact verified commit, with a documented command/feature map.
 
-- [ ] **Step 1: Add a Core-to-VS Code feature map**
+- [x] **Step 1: Add a Core-to-VS Code feature map**
 
 Document the Core editor defaults, tables/lists, headings, component and fenced-code WYSIWYG support, legacy comments, threaded comments, and host-specific callbacks. Mark unsupported/host-owned capabilities explicitly rather than implying complete support.
 
-- [ ] **Step 2: Verify backward compatibility fixtures**
+- [x] **Step 2: Verify backward compatibility fixtures** (automated Core/API fixtures; interactive VS Code open/save remains in the manual smoke step)
 
 Open a legacy `<<<...>>>` document, a modern threaded-comment document, and a malformed/duplicate-ID document. Confirm source is unchanged on open/save, old notes render, modern threads render, and ambiguous actions surface diagnostics.
 
-- [ ] **Step 3: Run focused checks and extension-host smoke verification**
+- [ ] **Step 3: Run focused checks and extension-host smoke verification** (unit tests, type check, and production build pass; interactive extension-host smoke is deferred to user testing)
 
 Run `npm run check`, protocol/provider Node tests, then launch the extension host against fixtures and verify all acceptance paths from the spec, including undo/redo and reload.
 

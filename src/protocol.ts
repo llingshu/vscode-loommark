@@ -24,6 +24,7 @@ export type HostToWebview =
   | { type: 'syncError'; clientRevision: number; error: string }
   | { type: 'documentChanged'; text: string; documentRevision: number }
   | { type: 'revealHeading'; ordinal: number }
+  | { type: 'requestCommentSelection'; requestId: number }
   | { type: 'selectComment'; threadId: string }
   | { type: 'wikiFilesChanged'; wikiFiles: string[] }
   | { type: 'linkOpenResult'; href: string; status: 'opened' | 'error'; resolvedUri?: string; error?: string }
@@ -44,18 +45,22 @@ export type WebviewToHost =
   | { type: 'diagnostics'; report: string }
   | { type: 'pasteImage'; requestId: number; data: string; mimeType: string }
   | { type: 'performance'; events: PerformanceEvent[] }
-  | { type: 'commentSelectionChanged'; from: number; to: number }
+  | { type: 'commentSelection'; requestId: number; from: number; to: number; source: string }
   | { type: 'commentOpen'; threadId: string };
 
 export function isWebviewMessage(value: unknown): value is WebviewToHost {
   if (!value || typeof value !== 'object') return false;
   const message = value as Record<string, unknown>;
   if (message.type === 'ready') return true;
-  if (message.type === 'commentSelectionChanged') {
-    return Number.isSafeInteger(message.from)
+  if (message.type === 'commentSelection') {
+    return Number.isSafeInteger(message.requestId)
+      && (message.requestId as number) > 0
+      && typeof message.source === 'string'
+      && Number.isSafeInteger(message.from)
       && Number.isSafeInteger(message.to)
       && (message.from as number) >= 0
-      && (message.to as number) >= (message.from as number);
+      && (message.to as number) >= (message.from as number)
+      && (message.to as number) <= (message.source as string).length;
   }
   if (message.type === 'commentOpen') {
     return typeof message.threadId === 'string' && message.threadId.trim().length > 0;

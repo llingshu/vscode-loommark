@@ -1,0 +1,112 @@
+import type { CommentModel, CommentThread } from '@llingshu/loommark-core/pure';
+
+export type CommentTreeNodeKind = 'diagnostics' | 'diagnostic' | 'thread' | 'message';
+
+export interface CommentTreeNode {
+  id: string;
+  kind: CommentTreeNodeKind;
+  label: string;
+  description?: string;
+  threadId?: string;
+  messageId?: string;
+  status?: string;
+  orphan?: boolean;
+  children: CommentTreeNode[];
+}
+
+export function commentTreeContextValue(node: CommentTreeNode): string {
+  return node.kind === 'thread' && node.orphan ? 'orphanThread' : node.kind;
+}
+
+function oneLine(value: string | undefined, limit = 100): string | undefined {
+  const text = value?.replace(/\s+/g, ' ').trim();
+  if (!text) return undefined;
+  return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+}
+
+function sourcePosition(thread: CommentThread): number {
+  return thread.anchors[0]?.from ?? thread.legacy?.from ?? thread.record?.from ?? Number.MAX_SAFE_INTEGER;
+}
+
+function threadNode(thread: CommentThread): CommentTreeNode {
+  const state = thread.status === 'resolved' ? '已解决' : '未解决';
+  const quote = oneLine(thread.quote) ?? oneLine(thread.messages.find((message) => message.legacy)?.body);
+  const node: CommentTreeNode = {
+    id: `thread:${thread.id}`,
+    kind: 'thread',
+    label: `${thread.displayNumber}. ${quote ?? `批注 ${thread.id}`}`,
+    description: [state, thread.orphan ? '未锚定' : undefined, quote].filter(Boolean).join(' · '),
+    threadId: thread.id,
+    status: thread.status,
+    orphan: thread.orphan,
+    children: [],
+  };
+
+  const messageNodes = thread.messages.map((message, index): CommentTreeNode => ({
+    id: `message:${thread.id}:${message.id}:${index}`,
+    kind: 'message',
+    label: `${oneLine(message.author) ?? (message.legacy ? '旧批注' : '评论')}: ${oneLine(message.body, 90) ?? '(空评论)'}`,
+    description: message.at,
+    threadId: thread.id,
+    messageId: message.id,
+    children: [],
+  }));
+  const firstByMessageId = new Map<string, CommentTreeNode>();
+  for (const messageNode of messageNodes) {
+    if (messageNode.messageId && !firstByMessageId.has(messageNode.messageId)) {
+      firstByMessageId.set(messageNode.messageId, messageNode);
+    }
+  }
+  const sourceByNode = new Map<CommentTreeNode, CommentTreeNode>();
+  const topLevel: CommentTreeNode[] = [];
+
+  for (let index = 0; index < thread.messages.length; index++) {
+    const message = thread.messages[index];
+    const messageNode = messageNodes[index];
+    const parent = message.replyTo ? firstByMessageId.get(message.replyTo) : undefined;
+    let cycle = false;
+    const visited = new Set<CommentTreeNode>();
+    for (let current = parent; current && !visited.has(current); current = sourceByNode.get(current)) {
+      if (current === messageNode) {
+        cycle = true;
+        break;
+      }
+      visited.add(current);
+    }
+
+    if (parent && parent !== messageNode && !cycle) {
+      parent.children.push(messageNode);
+      sourceByNode.set(messageNode, parent);
+    } else {
+      if (message.replyTo) {
+        messageNode.orphan = true;
+        messageNode.description = `回复关系无法解析（${message.replyTo}）${message.at ? ` · ${message.at}` : ''}`;
+      }
+      topLevel.push(messageNode);
+    }
+  }
+  node.children = topLevel;
+  return node;
+}
+
+export function buildCommentTree(model: CommentModel): CommentTreeNode[] {
+  const tree: CommentTreeNode[] = [];
+  if (model.diagnostics.length) {
+    tree.push({
+      id: 'diagnostics',
+      kind: 'diagnostics',
+      label: `批注格式问题（${model.diagnostics.length}）`,
+      children: model.diagnostics.map((diagnostic, index) => ({
+        id: `diagnostic:${index}`,
+        kind: 'diagnostic',
+        label: diagnostic,
+        children: [],
+      })),
+    });
+  }
+  tree.push(...model.threads
+    .slice()
+    .sort((left, right) => left.displayNumber - right.displayNumber || sourcePosition(left) - sourcePosition(right))
+    .map(threadNode));
+  return tree;
+}

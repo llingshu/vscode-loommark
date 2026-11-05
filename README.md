@@ -12,10 +12,6 @@ LoomMark does not parse a document into a rich-text model and serialize the whol
 Markdown. Visual features are CodeMirror decorations layered over the original text. Opening a
 file must not format, normalize, escape, or otherwise rewrite it.
 
-<p align="center">
-  <img src="docs/images/overview.png" alt="LoomMark rendering rich Markdown, annotation cards, and the Markdown outline in VS Code" width="1100">
-</p>
-
 ## Highlights
 
 - Continuous editing with normal cursor movement, selection, undo, IME composition, and fast input.
@@ -46,6 +42,8 @@ file must not format, normalize, escape, or otherwise rewrite it.
 - Ctrl/Cmd + click navigation for relative Markdown links and wiki links.
 - An in-editor outline drawer that opens from a floating control, plus a native Explorer outline,
   both generated from source text.
+- Source-backed comment threads with inline highlights and numbered badges, plus a native Explorer
+  view for replies, status, color, and numbering. Existing `<<<...>>>` annotations remain readable.
 - Minimal VS Code `WorkspaceEdit` synchronization with stale-update protection.
 - Cursor position is remembered and restored when reopening a document.
 - Reading position is remembered too: returning to a recreated editor restores the same visible
@@ -53,6 +51,9 @@ file must not format, normalize, escape, or otherwise rewrite it.
   editor focus so typing can continue immediately.
 - Built-in diagnostics command for inspecting the Webview, synchronization state, links, completion,
   and code-block decorations.
+
+See [the Core 0.2.0 integration map](docs/loommark-core-feature-map.md) for the boundary between
+shared editor features and VS Code host services.
 
 ## Gallery
 
@@ -81,6 +82,13 @@ labels, and inline or display mathematics renders in place.
 </p>
 
 ## Changelog
+
+### Unreleased
+
+- Replaced the old annotation side cards with LoomMark Core threaded-comment decorations and a
+  native VS Code Comments tree. Thread changes are applied as undoable document edits; orphaned
+  threads can be attached to a new text selection.
+- Enabled LoomMark Core 0.2.0's Shirone WYSIWYG component extension in the editor.
 
 ### 0.5.9
 
@@ -193,6 +201,15 @@ editor for an individual document, or disable `loommark.openByDefault`.
 | `LoomMark: Focus Markdown Outline` | Open Explorer and focus LoomMark's native outline. |
 | `LoomMark: Copy Editor Diagnostics` | Copy structured runtime diagnostics for bug reports. |
 | `LoomMark: Toggle Heading Card Mode` | Cycle `loommark.cardMode` through off/tint/accent/card. Also in the editor title bar. |
+| `LoomMark: Add Comment` | Create a thread on the current Markdown selection. |
+| `LoomMark: Reply to Comment` | Reply to a thread or a selected message from the Comments view. |
+| `LoomMark: Edit Comment` | Edit the selected message. |
+| `LoomMark: Delete Comment` | Delete the selected message. |
+| `LoomMark: Delete Comment Thread` | Delete the selected thread and its comments. |
+| `LoomMark: Resolve or Reopen Comment` | Change the selected thread's status. |
+| `LoomMark: Change Comment Color` | Set the selected thread's color. |
+| `LoomMark: Change Comment Number` | Change the selected thread's display number. |
+| `LoomMark: Attach Comment to Selection` | Reattach an orphaned thread to the current text selection. |
 
 ## Settings
 

@@ -2,7 +2,7 @@
   "name": "loommark",
   "displayName": "LoomMark",
   "description": "A source-backed, live-rendering WYSIWYG Markdown editor for VS Code.",
-  "version": "0.5.9",
+  "version": "0.5.10",
   "publisher": "llingshu",
   "license": "MIT",
   "icon": "assets/icon.png",
@@ -82,6 +82,47 @@
         "command": "loommark.toggleCardMode",
         "title": "LoomMark: Toggle Heading Card Mode",
         "icon": "$(layers)"
+      },
+      {
+        "command": "loommark.addComment",
+        "title": "LoomMark: Add Comment",
+        "icon": "$(comment-add)"
+      },
+      {
+        "command": "loommark.replyComment",
+        "title": "LoomMark: Reply to Comment"
+      },
+      {
+        "command": "loommark.editComment",
+        "title": "LoomMark: Edit Comment"
+      },
+      {
+        "command": "loommark.deleteComment",
+        "title": "LoomMark: Delete Comment"
+      },
+      {
+        "command": "loommark.deleteCommentThread",
+        "title": "LoomMark: Delete Comment Thread"
+      },
+      {
+        "command": "loommark.toggleCommentStatus",
+        "title": "LoomMark: Resolve or Reopen Comment"
+      },
+      {
+        "command": "loommark.setCommentColor",
+        "title": "LoomMark: Change Comment Color"
+      },
+      {
+        "command": "loommark.renumberComment",
+        "title": "LoomMark: Change Comment Number"
+      },
+      {
+        "command": "loommark.selectComment",
+        "title": "LoomMark: Show Comment"
+      },
+      {
+        "command": "loommark.reattachComment",
+        "title": "LoomMark: Attach Comment to Selection"
       }
     ],
     "menus": {
@@ -100,6 +141,60 @@
           "command": "loommark.toggleCardMode",
           "when": "activeCustomEditorId == loommark.editor",
           "group": "navigation"
+        },
+        {
+          "command": "loommark.addComment",
+          "when": "activeCustomEditorId == loommark.editor",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "loommark.addComment",
+          "when": "activeCustomEditorId == loommark.editor && editorTextFocus",
+          "group": "1_modification"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "loommark.replyComment",
+          "when": "view == loommark.comments && (viewItem == thread || viewItem == orphanThread || viewItem == message)",
+          "group": "inline"
+        },
+        {
+          "command": "loommark.editComment",
+          "when": "view == loommark.comments && viewItem == message",
+          "group": "inline"
+        },
+        {
+          "command": "loommark.toggleCommentStatus",
+          "when": "view == loommark.comments && (viewItem == thread || viewItem == orphanThread)",
+          "group": "inline"
+        },
+        {
+          "command": "loommark.reattachComment",
+          "when": "view == loommark.comments && viewItem == orphanThread",
+          "group": "1_modification"
+        },
+        {
+          "command": "loommark.deleteComment",
+          "when": "view == loommark.comments && viewItem == message",
+          "group": "1_modification"
+        },
+        {
+          "command": "loommark.deleteCommentThread",
+          "when": "view == loommark.comments && (viewItem == thread || viewItem == orphanThread)",
+          "group": "1_modification"
+        },
+        {
+          "command": "loommark.setCommentColor",
+          "when": "view == loommark.comments && (viewItem == thread || viewItem == orphanThread)",
+          "group": "2_display"
+        },
+        {
+          "command": "loommark.renumberComment",
+          "when": "view == loommark.comments && (viewItem == thread || viewItem == orphanThread)",
+          "group": "2_display"
         }
       ]
     },
@@ -109,6 +204,11 @@
           "id": "loommark.outline",
           "name": "Markdown Outline",
           "when": "activeCustomEditorId == loommark.editor && (config.loommark.outline == both || config.loommark.outline == explorer)"
+        },
+        {
+          "id": "loommark.comments",
+          "name": "LoomMark Comments",
+          "when": "activeCustomEditorId == loommark.editor"
         }
       ]
     },
