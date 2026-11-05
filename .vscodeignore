@@ -2,6 +2,8 @@
 .github/**
 .vscode/**
 .vscode-test/**
+.superpowers/**
+.devguard-owner.json
 artifacts/**
 docs/**
 image/**
