@@ -378,7 +378,7 @@
     "build": "node esbuild.mjs --production",
     "licenses": "node scripts/generate-third-party-licenses.mjs",
     "watch": "node esbuild.mjs --watch",
-    "test": "echo \"No unit tests remain in this package: pure logic moved to @llingshu/loommark-core, which has its own test suite.\"",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/*.test.mjs",
     "check": "tsc --noEmit",
     "package": "npm run clean && npm run check && npm run build && npm run licenses && vsce package --no-dependencies --out artifacts/loommark.vsix",
     "publish:vscode": "vsce publish --packagePath artifacts/loommark.vsix",
@@ -397,7 +397,7 @@
     "@codemirror/view": "^6.43.6",
     "@lezer/highlight": "^1.2.3",
     "@lezer/markdown": "^1.7.1",
-    "@llingshu/loommark-core": "^0.1.5",
+    "@llingshu/loommark-core": "file:../loommark-core",
     "katex": "^0.18.1",
     "mdast-util-from-markdown": "^2.0.3"
   },

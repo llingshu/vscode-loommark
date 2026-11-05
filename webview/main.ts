@@ -1,8 +1,7 @@
-import { createLoomMarkEditor, type LoomMarkEditor } from '@llingshu/loommark-core';
+import { createLoomMarkEditor, createShironeEditorExtensions, type LoomMarkEditor } from '@llingshu/loommark-core';
 import '@llingshu/loommark-core/style.css';
+import { EditorView } from '@codemirror/view';
 import './vscode-theme.css';
-import './annotation.css';
-import { annotationExtension } from './annotation-extension';
 import type { HostToWebview, PerformanceEvent, WebviewToHost } from '../src/protocol';
 
 declare function acquireVsCodeApi<State>(): {
@@ -168,7 +167,19 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
       onStateChange(state) {
         vscode.setState(state);
       },
-      extensions: [annotationExtension()],
+      comments: {
+        onOpen(thread) {
+          vscode.postMessage({ type: 'commentOpen', threadId: thread.id });
+        },
+      },
+      extensions: [
+        createShironeEditorExtensions({ mode: 'wysiwyg' }),
+        EditorView.updateListener.of((update) => {
+          if (!update.selectionSet) return;
+          const selection = update.state.selection.main;
+          vscode.postMessage({ type: 'commentSelectionChanged', from: selection.from, to: selection.to });
+        }),
+      ],
     });
     perfLog('editor-created', `duration=${Math.round(performance.now() - editorStartedAt)}ms`);
     root.append(connectionWarning);
@@ -191,6 +202,8 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
   } else if (message.type === 'wikiFilesChanged') {
     perfLog('wiki-files-received', `count=${message.wikiFiles.length}`);
     editor?.setWikiFiles(message.wikiFiles);
+  } else if (message.type === 'selectComment') {
+    editor?.comments?.select(message.threadId, true);
   } else if (message.type === 'linkOpenResult') {
     pendingLinkRequest?.(message);
     pendingLinkRequest = undefined;

@@ -398,6 +398,8 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
   activeDocumentUri: vscode.Uri | undefined;
   private activePanel: vscode.WebviewPanel | undefined;
   private readonly panelsByDocument = new Map<string, vscode.WebviewPanel>();
+  private readonly commentSelections = new WeakMap<vscode.WebviewPanel, { from: number; to: number }>();
+  private readonly openedCommentThreads = new WeakMap<vscode.WebviewPanel, string>();
   private readonly panelIds = new WeakMap<vscode.WebviewPanel, number>();
   private nextPanelId = 1;
   private readonly resolvedDocumentCounts = new Map<string, number>();
@@ -589,6 +591,14 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
         if (raw.events.length >= previous.length) {
           this.webviewPerformanceReports.set(documentKey, raw.events.slice(-100));
         }
+        return;
+      }
+      if (raw.type === 'commentSelectionChanged') {
+        this.commentSelections.set(panel, { from: raw.from, to: raw.to });
+        return;
+      }
+      if (raw.type === 'commentOpen') {
+        this.openedCommentThreads.set(panel, raw.threadId);
         return;
       }
       if (raw.type === 'pasteImage') {
