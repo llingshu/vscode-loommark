@@ -213,10 +213,22 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
         }),
       ],
     });
-    if (editor.comments) commentPanel = new CommentPanel(root, editor.comments, href => vscode.postMessage({ type: 'openLink', href, wiki: false }), commentPanelState, state => {
-      commentPanelState = state;
-      if (lastEditorState) vscode.setState({ ...lastEditorState, commentPanel: state });
-    });
+    if (editor.comments) commentPanel = new CommentPanel(
+      root,
+      editor.comments,
+      (href, wiki) => new Promise(resolve => {
+        pendingLinkRequest = resolve;
+        vscode.postMessage({ type: 'openLink', href, wiki });
+      }),
+      message,
+      message.resourceBase,
+      message.wikiFiles,
+      commentPanelState,
+      state => {
+        commentPanelState = state;
+        if (lastEditorState) vscode.setState({ ...lastEditorState, commentPanel: state });
+      },
+    );
     perfLog('editor-created', `duration=${Math.round(performance.now() - editorStartedAt)}ms`);
     root.append(connectionWarning);
     hideConnectionWarning();
@@ -224,6 +236,7 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
   } else if (message.type === 'configuration') {
     perfLog('configuration-received');
     editor?.updateConfiguration(message);
+    commentPanel?.updateConfiguration(message);
   } else if (message.type === 'ack') {
     clearSyncTimeout(message.clientRevision);
     hideConnectionWarning();
@@ -250,6 +263,7 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
   } else if (message.type === 'wikiFilesChanged') {
     perfLog('wiki-files-received', `count=${message.wikiFiles.length}`);
     editor?.setWikiFiles(message.wikiFiles);
+    commentPanel?.updateWikiFiles(message.wikiFiles);
   } else if (message.type === 'requestCommentSelection') {
     pendingCommentSelections.set(message.requestId, true);
     sendCommentSelection(message.requestId);

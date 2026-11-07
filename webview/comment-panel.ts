@@ -1,4 +1,5 @@
-import type { CommentController, CommentThread } from '@llingshu/loommark-core';
+import { createLoomMarkEditor, createShironeEditorExtensions, type CommentController, type CommentThread, type EditorConfiguration, type LoomMarkEditor } from '@llingshu/loommark-core';
+import { EditorView } from '@codemirror/view';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { buildCommentTree } from '../src/comment-view-model';
 import './comment-panel.css';
@@ -10,6 +11,8 @@ const paths: Record<string, string> = {
   locate: 'M12 2v4M12 18v4M2 12h4M18 12h4M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0ZM14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
   resolve: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM7 12l3 3 7-7',
   close: 'm6 6 12 12M6 18 18 6',
+  collapse: 'm15 18-6-6 6-6',
+  expand: 'm9 18 6-6-6-6',
   reply: 'M4 4v8a4 4 0 0 0 4 4h12m-5-5 5 5-5 5',
   add: 'M12 5v14M5 12h14',
 };
@@ -64,6 +67,7 @@ export class CommentPanel {
   private filter = 'all';
   private composer: Composer | undefined;
   private readonly drafts = new Map<string, Composer>();
+  private readonly miniEditors = new Map<HTMLElement, LoomMarkEditor>();
   private tools: { thread: string; kind: 'number' | 'color' | 'delete' | 'deleteMessage'; message?: string } | undefined;
   private readonly unsubscribe: () => void;
   private floatPosition: { x: number; y: number } | undefined;
@@ -76,12 +80,26 @@ export class CommentPanel {
     this.floatPosition = { x, y }; this.floating.style.left = `${x}px`; this.floating.style.top = `${y}px`;
   };
   private readonly onUp = (): void => { this.drag = undefined; };
-  constructor(private readonly root: HTMLElement, private readonly controller: CommentController, private readonly openLink: (href: string) => void, state?: CommentPanelState, private readonly onDraftState: (state: CommentPanelState) => void = () => {}) {
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly controller: CommentController,
+    private readonly openLink: (href: string, wiki: boolean) => Promise<{ status: 'opened' | 'error'; resolvedUri?: string; error?: string }>,
+    private configuration: EditorConfiguration,
+    private readonly resourceBase: string,
+    private wikiFiles: string[],
+    state?: CommentPanelState,
+    private readonly onDraftState: (state: CommentPanelState) => void = () => {},
+  ) {
     for (const draft of state?.drafts ?? []) {
       if (draft && typeof draft.key === 'string' && typeof draft.body === 'string' && typeof draft.source === 'string') this.drafts.set(draft.key, { ...draft });
     }
     this.rail.setAttribute('aria-label', '批注侧栏'); this.floating.setAttribute('aria-label', '批注浮窗'); this.floating.hidden = true;
-    this.toggle = button('显示或收起批注侧栏', () => { this.root.classList.toggle('lmp-sidebar-open'); this.toggle.setAttribute('aria-expanded', String(this.root.classList.contains('lmp-sidebar-open'))); }, 'reply');
+    this.toggle = button('收起批注侧栏', () => {
+      const open = !this.root.classList.contains('lmp-sidebar-open');
+      this.root.classList.toggle('lmp-sidebar-open', open);
+      this.updateToggle(open);
+      this.render();
+    }, 'collapse');
     this.toggle.classList.add('lmp-toggle'); this.toggle.setAttribute('aria-expanded', 'true');
     root.classList.add('lmp-sidebar-open'); root.append(this.rail, this.floating, this.toggle);
     this.error.setAttribute('role', 'alert');
@@ -90,7 +108,16 @@ export class CommentPanel {
     this.render();
   }
   getDraftState(): CommentPanelState { return { drafts: Array.from(this.drafts.values(), draft => ({ ...draft })) }; }
+  updateConfiguration(configuration: EditorConfiguration): void {
+    this.configuration = configuration;
+    for (const mini of this.miniEditors.values()) mini.updateConfiguration(this.miniConfiguration());
+  }
+  updateWikiFiles(wikiFiles: string[]): void {
+    this.wikiFiles = wikiFiles;
+    for (const mini of this.miniEditors.values()) mini.setWikiFiles(wikiFiles);
+  }
   destroy(): void {
+    this.destroyMiniEditors();
     this.unsubscribe(); this.rail.remove(); this.floating.remove(); this.toggle.remove(); this.root.classList.remove('lmp-sidebar-open');
     window.removeEventListener('keydown', this.onKey); window.removeEventListener('pointermove', this.onMove); window.removeEventListener('pointerup', this.onUp);
   }
@@ -110,10 +137,77 @@ export class CommentPanel {
     this.active = undefined; this.tools = undefined;
     this.composer = { key: 'new', from: range.from, to: range.to, source: this.controller.getSource(), body: this.drafts.get('new')?.body ?? '' };
     this.drafts.set('new', this.composer);
-    this.floating.hidden = false; this.render(); this.floating.querySelector('textarea')?.focus();
+    this.floating.hidden = false; this.render(); this.focusComposer(this.floating, this.composer.key);
   }
   private closeFloat(): void { this.floating.hidden = true; this.composer = undefined; this.tools = undefined; }
-  private fail(message: string): void { this.error.textContent = message; this.rail.prepend(this.error); this.root.classList.add('lmp-sidebar-open'); }
+  private fail(message: string): void {
+    this.error.textContent = message;
+    this.root.classList.add('lmp-sidebar-open');
+    this.updateToggle(true);
+    this.render();
+  }
+  private updateToggle(open: boolean): void {
+    this.toggle.setAttribute('aria-expanded', String(open));
+    this.toggle.setAttribute('aria-label', open ? '收起批注侧栏' : '展开批注侧栏');
+    this.toggle.title = open ? '收起批注侧栏' : '展开批注侧栏';
+    this.toggle.replaceChildren(icon(open ? 'collapse' : 'expand'));
+  }
+  private miniConfiguration(): EditorConfiguration {
+    return {
+      ...this.configuration,
+      outline: 'off',
+      background: { ...this.configuration.background, enabled: false, status: 'disabled', imageUri: undefined },
+      cardImage: { ...this.configuration.cardImage, enabled: false, status: 'disabled', imageUris: [] },
+    };
+  }
+  private destroyMiniEditors(): void {
+    for (const [host, mini] of this.miniEditors) {
+      const key = host.dataset.composerKey;
+      const draft = key ? this.drafts.get(key) : undefined;
+      if (draft) draft.body = mini.getText();
+      mini.destroy();
+      host.replaceChildren();
+    }
+    this.miniEditors.clear();
+  }
+  private mountMiniEditors(): void {
+    for (const host of Array.from(this.root.querySelectorAll<HTMLElement>('.lmp-mini-editor-host[data-composer-key]'))) {
+      const key = host.dataset.composerKey!;
+      const draft = this.drafts.get(key);
+      if (!draft) continue;
+      const miniRef: { editor?: LoomMarkEditor } = {};
+      const mini = createLoomMarkEditor(host, {
+        ...this.miniConfiguration(),
+        text: draft.body,
+        resourceBase: this.resourceBase,
+        wikiFiles: this.wikiFiles,
+        onSync: (text, baseRevision, clientRevision) => {
+          draft.body = text;
+          miniRef.editor?.acknowledgeSync(clientRevision, baseRevision, text);
+        },
+        onOpenLink: (href, wiki) => this.openLink(href, wiki),
+        onStateChange: () => {},
+        extensions: [
+          createShironeEditorExtensions({ mode: 'components' }),
+          EditorView.updateListener.of((update) => {
+            if (!update.docChanged) return;
+            const text = update.state.doc.toString();
+            draft.body = text;
+            this.onDraftState(this.getDraftState());
+            for (const [otherHost, other] of this.miniEditors) {
+              if (otherHost.dataset.composerKey === key && other !== miniRef.editor && other.getText() !== text) other.setText(text);
+            }
+          }),
+        ],
+      });
+      miniRef.editor = mini;
+      this.miniEditors.set(host, mini);
+    }
+  }
+  private focusComposer(surface: ParentNode, key: string): void {
+    const host = Array.from(surface.querySelectorAll<HTMLElement>('.lmp-mini-editor-host')).find(node => node.dataset.composerKey === key);
+    if (host) this.miniEditors.get(host)?.focus();
+  }
   private run(action: () => void): void {
     try {
       if (this.controller.getModel().diagnostics.length) throw new Error('请先修复批注格式诊断，再修改讨论。');
@@ -128,27 +222,22 @@ export class CommentPanel {
     this.drafts.delete(key); this.drafts.set(key, this.composer);
     this.active = thread.id; this.render();
     const surface = this.floating.hidden ? this.rail : this.floating;
-    surface.querySelector('textarea')?.focus();
+    this.focusComposer(surface, key);
   }
   private renderComposer(): HTMLElement {
     const draft = this.composer!;
     const form = el('form', 'lmp-composer');
-    const textarea = el('textarea'); textarea.placeholder = draft.message ? '编辑评论…' : '补充一条回复…'; textarea.value = draft.body; textarea.rows = 3; textarea.required = true;
-    textarea.setAttribute('aria-label', draft.message ? '编辑评论' : '评论内容'); textarea.dataset.draftKey = draft.key;
-    textarea.addEventListener('input', () => {
-      draft.body = textarea.value;
-      this.onDraftState(this.getDraftState());
-      for (const other of Array.from(this.root.querySelectorAll<HTMLTextAreaElement>('textarea[data-draft-key]'))) {
-        if (other !== textarea && other.dataset.draftKey === draft.key) other.value = draft.body;
-      }
-    });
+    const editorHost = el('div', 'lmp-mini-editor-host');
+    editorHost.dataset.composerKey = draft.key;
+    editorHost.setAttribute('aria-label', draft.message ? '编辑评论' : '评论内容');
     const submit = el('button', 'lmp-submit', draft.message ? '保存' : draft.thread ? '回复' : '添加批注'); submit.type = 'submit';
     const cancel = button('取消', () => { this.drafts.delete(draft.key); this.composer = undefined; this.render(); });
-    form.append(textarea, el('span', 'lmp-hint', 'Markdown · Ctrl/⌘ + Enter 发送'), cancel, submit);
-    textarea.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); form.requestSubmit(); } });
+    form.append(editorHost, el('span', 'lmp-hint', 'LoomMark · Ctrl/⌘ + Enter 保存'), cancel, submit);
     form.addEventListener('submit', e => {
       e.preventDefault();
-      draft.body = textarea.value;
+      const mountedHost = Array.from(form.querySelectorAll<HTMLElement>('.lmp-mini-editor-host'))[0];
+      const mini = mountedHost ? this.miniEditors.get(mountedHost) : undefined;
+      if (mini) draft.body = mini.getText();
       this.run(() => {
         if (!draft.body.trim()) throw new Error('请输入评论内容。');
         if (!draft.thread && draft.source !== this.controller.getSource()) throw new Error('正文已变化，请重新选择批注位置；草稿仍保留在这里。');
@@ -199,6 +288,7 @@ export class CommentPanel {
     if (floating) tools.append(button('关闭浮窗', () => this.closeFloat(), 'close'));
     header.append(tools); card.append(header);
     const quote = button(thread.quote ?? '锚点已丢失，选择正文后点击重新绑定', () => { this.active = thread.id; this.controller.select(thread.id, true); this.render(); }); quote.className = 'lmp-quote'; card.append(quote);
+    if (thread.orphan) card.append(el('p', 'lmp-reattach-hint', '在正文中选中新的目标，再点右上角准星重新绑定。'));
     if (this.tools?.thread === thread.id) card.append(this.renderTools(thread));
     const projection = buildCommentTree({ ...this.controller.getModel(), threads: [thread], diagnostics: [] }).find(n => n.kind === 'thread');
     const messages = el('div', 'lmp-messages');
@@ -210,7 +300,7 @@ export class CommentPanel {
       meta.append(el('strong', '', message.author || '匿名'));
       if (message.legacy) meta.append(el('span', 'lmp-legacy', '旧旁注'));
       if (message.at) { const time = el('time', '', message.at.match(/T(\d{2}:\d{2})/)?.[1] ?? message.at); time.dateTime = message.at; time.title = message.at; meta.append(time); }
-      main.append(meta, markdown(message.body, this.openLink));
+      main.append(meta, markdown(message.body, href => { void this.openLink(href, false); }));
       const actions = el('div', 'lmp-actions');
       actions.append(button('编辑', () => this.compose(thread, message.id, true)), button('删除', () => { this.tools = { thread: thread.id, kind: 'deleteMessage', message: message.id }; this.render(); }), button('↳ 回复', () => this.compose(thread, message.id)));
       main.append(actions); row.append(avatar, main);
@@ -223,10 +313,14 @@ export class CommentPanel {
     return card;
   }
   private render(): void {
+    this.destroyMiniEditors();
     this.onDraftState(this.getDraftState());
     const model = this.controller.getModel(); const scroll = this.rail.querySelector('.lmp-list')?.scrollTop ?? 0;
     const header = el('header', 'lmp-rail-head'); const top = el('div', 'lmp-rail-top');
     top.append(el('h2', '', '批注侧栏'), el('span', 'lmp-count', `${model.threads.filter(t => t.status !== 'resolved').length} 未解决 · ${model.threads.filter(t => t.status === 'resolved').length} 已解决`), button('添加批注', () => this.create(), 'add'));
+    const isOpen = this.root.classList.contains('lmp-sidebar-open');
+    this.updateToggle(isOpen);
+    if (isOpen) top.append(this.toggle);
     const tabs = el('div', 'lmp-tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', '筛选批注');
     for (const [value, label] of [['all', '全部'], ['open', '未解决'], ['resolved', '已解决']]) {
       const tab = button(label, () => { this.filter = value; this.render(); }); tab.setAttribute('role', 'tab'); tab.setAttribute('aria-selected', String(this.filter === value)); tabs.append(tab);
@@ -237,6 +331,7 @@ export class CommentPanel {
     list.append(...threads.map(t => this.card(t)));
     if (!threads.length) list.append(el('p', 'lmp-empty', model.threads.length ? '没有符合条件的批注。' : '选择正文后，点击 + 添加批注。'));
     this.rail.replaceChildren(header, list); list.scrollTop = scroll;
+    if (!isOpen) this.root.append(this.toggle);
     if (model.diagnostics.length) this.rail.prepend(el('p', 'lmp-error', model.diagnostics.join('；')));
     if (this.error.textContent) this.rail.prepend(this.error);
     if (!this.floating.hidden) {
@@ -250,5 +345,6 @@ export class CommentPanel {
       else { const head = el('header', 'lmp-thread-head', '添加批注'); head.append(button('关闭浮窗', () => this.closeFloat(), 'close')); this.floating.append(head, this.renderComposer()); }
       if (this.floatPosition) { this.floating.style.left = `${this.floatPosition.x}px`; this.floating.style.top = `${this.floatPosition.y}px`; }
     }
+    this.mountMiniEditors();
   }
 }
