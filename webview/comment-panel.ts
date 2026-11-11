@@ -1,4 +1,5 @@
 import { createLoomMarkEditor, type CommentController, type CommentThread, type EditorConfiguration, type LoomMarkEditor } from '@llingshu/loommark-core';
+import { Prec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { buildCommentTree } from '../src/comment-view-model';
@@ -238,7 +239,6 @@ export class CommentPanel {
       const key = host.dataset.composerKey!;
       const draft = this.drafts.get(key);
       if (!draft) continue;
-      const form = host.closest('form');
       const presentationTheme: PresentationTheme = this.configuration.presentationTheme ?? 'shirone-m3';
       host.dataset.loommarkPresentationTheme = presentationTheme;
       applyShironePresentation(host, presentationTheme, document.body.classList.contains('vscode-dark'));
@@ -272,10 +272,15 @@ export class CommentPanel {
         onStateChange: () => {},
         extensions: [
           createWysiwygExtension({ theme: presentationTheme, dark: document.body.classList.contains('vscode-dark') }),
-          keymap.of([{ key: 'Mod-Enter', preventDefault: true, run: () => {
-            form?.requestSubmit();
+          // CodeMirror's default keymap (included by Core) binds Mod-Enter to insertBlankLine, so the
+          // submit shortcut needs the highest precedence. Re-rendering moves this host into a fresh
+          // <form>; resolve it at key time rather than submitting one captured at mount.
+          Prec.highest(keymap.of([{ key: 'Mod-Enter', preventDefault: true, run: view => {
+            const current = view.dom.closest('form');
+            if (!current) return false;
+            current.requestSubmit();
             return true;
-          } }]),
+          } }])),
           EditorView.updateListener.of((update) => {
             if (!update.docChanged) return;
             const text = update.state.doc.toString();

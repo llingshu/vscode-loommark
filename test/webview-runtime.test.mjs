@@ -47,3 +47,9 @@ test('WYSIWYG previews render exactly once and do not duplicate copy handlers', 
   assert.match(interactions, /target\.matches\("\.copy-btn"\)/);
   assert.match(interactions, /if \(interactionsInstalled\) return;/);
 });
+
+test('comment composer Mod-Enter submits the form that currently contains the editor', async () => {
+  const panel = await read('webview/comment-panel.ts');
+  assert.doesNotMatch(panel, /const form = host\.closest\('form'\)/, 'a form captured at mount time goes stale after re-render');
+  assert.match(panel, /Prec\.highest\(keymap\.of\(\[\{ key: 'Mod-Enter', preventDefault: true, run: view => \{\s*const current = view\.dom\.closest\('form'\);[\s\S]*?current\.requestSubmit\(\);/, 'must outrank defaultKeymap insertBlankLine');
+});
