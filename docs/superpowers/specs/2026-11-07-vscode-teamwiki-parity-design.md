@@ -106,3 +106,47 @@ The workbench header, separate derived reader and content model panels, and navi
 The reported split vertical rails were reproduced with an H1/H2 card containing a `text` fence. Clicking the preview reveals Core's toolbar as a sibling between the opening fence and editable code line. Core paints the card rails on the source lines and code body, but not on that toolbar. The 5173 demo also has a visible split in this state; its local `extension-demo.css` provides a width and mask correction that the Webview had missed.
 
 The Webview now carries the source line's computed card backdrop through the toolbar, preserves the close fence's side rails and nested background layers, and aligns the code body's two border pixels with its adjacent lines. A 1440 px Chromium check sampled both right rail pixels at y=250, 275, 300, 320 and 345; all were the same `rgb(84, 67, 94)` after the fix. This is a local Webview correction. Core and the 5173 demo still have the underlying toolbar gap when chapter borders and source mode meet; that shared behavior should be corrected in Core by its owner. The user has not yet confirmed the VS Code F5 result.
+
+## Side-by-side parity audit (2026-11-11)
+
+Baseline: LoomMark Core `main` 333d49c (0.2.0, the local checkout this extension links) and the
+5173 reference at TeamWiki f22c9267d, served by Vite on 127.0.0.1:5173. Both rendered the reference
+`INITIAL_SOURCE` document in Chromium. The Webview bundle ran in `debug/comments.html`, clamped to
+the 5173 editor pane width (460 px content) inside a 1440 px viewport so both sides cross the same
+CSS breakpoints. Blocks were aligned by heading text rather than scroll offset, because virtualized
+heights differ. Evidence and scripts: the task's local evidence folder (not in this repository).
+
+Root causes found and fixed. All were host differences, not Core differences:
+
+- Core rules that read `--vscode-*` variables picked up the VS Code theme (red boxed inline code,
+  a focus-colored rail on heading labels). The Shirone M3 editor root now resets them, except the two
+  editor colors that 5173 maps to M3 tokens.
+- 5173's zero-specificity `border-box` reset and `font-synthesis: none` were missing. Admonition
+  headers were 16 px taller and code comments had faux italics.
+- The editor source layer (inline component markers, directive/fence lines, component chips) and
+  the M3 selection/tooltip/panel rules were never ported. They are generated from
+  `extension-demo.css` into `webview/shirone/teamwiki-editor.css`, without canvas backgrounds.
+- Revealed `theme=starlight color-scheme=dark` code showed a dark title bar over a light body: the
+  scheme variables were set on the toolbar, which the sibling code lines cannot inherit.
+- A live VS Code light/dark switch left light tokens on a dark page.
+- Ctrl/Cmd+Enter in comment composers ran CodeMirror's `insertBlankLine` instead of submitting.
+
+Status:
+
+- PASS (Chromium, light and dark): headings and gutter labels, paragraphs and inline markers, inline
+  code, KaTeX, admonitions, nested panels, details, images, Expressive Code frames (code, terminal,
+  Starlight dark/light), file and code trees, Mermaid, revealed admonition and code source.
+- PASS (functional, comments view harness): thread list, reply composer with rich preview, button
+  and Ctrl+Enter submit writing the Markdown source.
+- OPEN, intentional, per the user's 2026-11-08 correction: monochrome palette, transparent canvas,
+  unfilled content frames and revealed fence lines, and on-surface ink for non-Starlight code
+  previews. 5173's default is tonalSpot with tinted surfaces.
+- OPEN, intentional: the revealed Starlight tab title is readable here; 5173 paints it
+  rgb(54,48,57) on #191a20.
+- OPEN, needs a user decision: the comments sidebar keeps its compact design (icon actions, no
+  author line or status chip, a separate VS Code view), while 5173 shows author, status and
+  edit/delete links inline.
+- UNVERIFIED: actual VS Code F5 rendering (Webview CSP, real theme variables, font loading), the
+  host-driven badge → sidebar navigation across the two Webviews, and narrow panes below 640 px.
+  `scripts/comment-panel-*-acceptance.mjs` still expect the rail inside the editor Webview and
+  need updating for the separate comments view.
