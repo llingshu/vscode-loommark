@@ -19,7 +19,8 @@ test('dynamic widget refresh avoids observer feedback loops and keeps one contro
 
 test('configuration changes refresh both editor surfaces', async () => {
   const [main, panel] = await Promise.all([read('webview/main.ts'), read('webview/comment-panel.ts')]);
-  assert.match(main, /editor\?\.updateConfiguration\(\{ \.\.\.message, outline: 'off' \}\);\s*mountNavigationButtons\(message\.outline !== 'off'\);\s*editor\?\.refresh\(\);/);
+  assert.match(main, /editor\?\.updateConfiguration\(\{ \.\.\.configuration, outline: 'off' \}\);\s*mountNavigationButtons\(configuration\.outline !== 'off'\);\s*editor\?\.refresh\(\);/);
+  assert.match(main, /message\.type === 'configuration'\) \{\s*perfLog\('configuration-received'\);\s*applyConfiguration\(message\);/);
   assert.match(panel, /mini\.updateConfiguration\(this\.miniConfiguration\(\)\);\s*mini\.refresh\(\);/);
   assert.match(panel, /requestAnimationFrame\(\(\) => enhanceCodeBlocks\(host\)\)/);
 });

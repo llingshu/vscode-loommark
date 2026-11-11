@@ -164,3 +164,12 @@ test('revealed Starlight code lines receive their scheme surface as toolbar sibl
   }
   assert.match(parity, /\.cm-loommark-code-toolbar\.theme-starlight \.cm-loommark-code-title \{\s*color: var\(--loommark-code-titlebar-ink\);/);
 });
+
+test('a live VS Code light/dark switch reapplies the presentation to both editor surfaces', async () => {
+  const main = await read('webview/main.ts');
+  assert.match(main, /new MutationObserver\([\s\S]*?vscode-dark[\s\S]*?applyConfiguration\(latestConfiguration\)[\s\S]*?\.observe\(document\.body, \{ attributes: true, attributeFilter: \['class'\] \}\)/);
+  const apply = main.match(/function applyConfiguration\([^)]*\): void \{([\s\S]*?)\n\}/);
+  assert.ok(apply, 'shared configuration path');
+  for (const step of ['applyPresentationTheme(', 'editor?.refresh()', 'commentPanel?.updateConfiguration(', 'enhanceCodeBlocks(root)']) assert.ok(apply[1].includes(step), step);
+  assert.match(main, /latestConfiguration = message;\s*applyPresentationTheme\(message\.presentationTheme\);/);
+});

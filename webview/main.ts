@@ -8,7 +8,7 @@ import '@fontsource-variable/jetbrains-mono';
 import '@llingshu/loommark-core/style.css';
 import 'katex/dist/katex.min.css';
 import './vscode-theme.css';
-import type { HostToWebview, PerformanceEvent, PresentationTheme, WebviewToHost } from '../src/protocol';
+import type { HostEditorConfiguration, HostToWebview, PerformanceEvent, PresentationTheme, WebviewToHost } from '../src/protocol';
 import { CommentSyncState } from '../src/comment-sync-state';
 import { CommentPanel, type CommentPanelState } from './comment-panel';
 import { applyShironePresentation, createWysiwygExtension, enhanceCodeBlocks, warmCodePreviews } from './wysiwyg';
@@ -193,6 +193,31 @@ function applyPresentationTheme(theme: PresentationTheme = 'shirone-m3'): void {
 
 applyPresentationTheme();
 
+let latestConfiguration: HostEditorConfiguration | undefined;
+
+function applyConfiguration(configuration: HostEditorConfiguration): void {
+  latestConfiguration = configuration;
+  applyPresentationTheme(configuration.presentationTheme);
+  editor?.updateConfiguration({ ...configuration, outline: 'off' });
+  mountNavigationButtons(configuration.outline !== 'off');
+  editor?.refresh();
+  commentPanel?.updateConfiguration(configuration);
+  requestAnimationFrame(() => enhanceCodeBlocks(root));
+}
+
+// VS Code switches `vscode-light` / `vscode-dark` on <body> while the Webview stays open. The
+// Shirone M3 scheme, code previews and comment composers are derived from that class, so a live
+// theme change must re-run the configuration path; otherwise light tokens remain on a dark page.
+let bodyIsDark = document.body.classList.contains('vscode-dark');
+new MutationObserver(() => {
+  const dark = document.body.classList.contains('vscode-dark');
+  if (dark === bodyIsDark) return;
+  bodyIsDark = dark;
+  perfLog('color-theme-changed', dark ? 'dark' : 'light');
+  if (latestConfiguration) applyConfiguration(latestConfiguration);
+  else applyPresentationTheme();
+}).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
 root.addEventListener('click', event => {
   const target = event.target instanceof Element ? event.target : null;
   const marker = target?.closest<HTMLElement>(
@@ -301,6 +326,7 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
     editor?.destroy();
     if (codePreviewTimer !== undefined) window.clearTimeout(codePreviewTimer);
     codePreviewGeneration++;
+    latestConfiguration = message;
     applyPresentationTheme(message.presentationTheme);
     const editorStartedAt = performance.now();
     editor = createLoomMarkEditor(root, {
@@ -376,12 +402,7 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
     requestAnimationFrame(() => requestAnimationFrame(() => perfLog('first-frame')));
   } else if (message.type === 'configuration') {
     perfLog('configuration-received');
-    applyPresentationTheme(message.presentationTheme);
-    editor?.updateConfiguration({ ...message, outline: 'off' });
-    mountNavigationButtons(message.outline !== 'off');
-    editor?.refresh();
-    commentPanel?.updateConfiguration(message);
-    requestAnimationFrame(() => enhanceCodeBlocks(root));
+    applyConfiguration(message);
   } else if (message.type === 'ack') {
     clearSyncTimeout(message.clientRevision);
     hideConnectionWarning();
