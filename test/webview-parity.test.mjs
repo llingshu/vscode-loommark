@@ -122,3 +122,36 @@ test('Shirone M3 defaults use a monochrome palette without card fill', async () 
   assert.match(panelCss, /\.lmp-mini-editor-host\.loommark-workspace \{/);
   assert.match(panelCss, /height:clamp\(180px,24vh,280px\)/);
 });
+
+test('Shirone M3 editor isolates every VS Code variable Core reads, like the 5173 page', async () => {
+  const coreCss = await readFile(join(repoRoot, 'node_modules/@llingshu/loommark-core/dist/index.css'), 'utf8');
+  const parity = await read('webview/shirone/editor-parity.css');
+  const read_ = new Set([...coreCss.matchAll(/var\((--vscode-[A-Za-z-]+)/g)].map(match => match[1]));
+  const block = parity.match(/\[data-loommark-presentation-theme="shirone-m3"\] \.loommark-editor-root \{([^}]*)\}/);
+  assert.ok(block, 'isolation block must exist');
+  const declared = new Map([...block[1].matchAll(/(--vscode-[A-Za-z-]+):\s*([^;]+);/g)].map(match => [match[1], match[2].trim()]));
+  const reset = new Set(declared.keys());
+  // 5173 maps exactly these two to M3 tokens; every other Core variable takes its fallback.
+  assert.equal(declared.get('--vscode-editor-background'), 'var(--surface-container-low)');
+  assert.equal(declared.get('--vscode-editor-foreground'), 'var(--on-surface)');
+  for (const [name, value] of declared) {
+    if (!['--vscode-editor-background', '--vscode-editor-foreground'].includes(name)) assert.equal(value, 'initial', name);
+  }
+  assert.ok(read_.size > 10, 'Core stylesheet must expose its VS Code variables');
+  assert.deepEqual([...read_].filter(name => !reset.has(name)), [], 'Core VS Code variables leaking into Shirone M3');
+  assert.match(parity, /:where\(\.loommark-workspace\[data-loommark-presentation-theme="shirone-m3"\] \.loommark-editor-root\) \*::after \{\s*box-sizing: border-box;/, "reset must keep zero specificity so component rules still win");
+  assert.match(parity, /\.loommark-editor-root \{\s*font-synthesis: none;/);
+});
+
+test('ported 5173 source-layer rules load before host corrections and keep the transparent canvas', async () => {
+  const main = await read('webview/main.ts');
+  const port = await read('webview/shirone/teamwiki-editor.css');
+  assert.ok(main.indexOf("./shirone/teamwiki-editor.css") > 0 && main.indexOf("./shirone/teamwiki-editor.css") < main.indexOf("./shirone/editor-parity.css"));
+  for (const hook of ['cm-loommark-shirone-spoiler', 'cm-loommark-shirone-component-action', 'cm-loommark-shirone-line-open', 'cm-selectionBackground', 'cm-tooltip']) {
+    assert.match(port, new RegExp(`\\[data-loommark-presentation-theme="shirone-m3"\\] \\.${hook}`), hook);
+  }
+  assert.doesNotMatch(port.replace(/\/\*[\s\S]*?\*\//g, ''), /extension-demo|data-editor-theme/);
+  for (const rule of port.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (/(?:\]|\.loommark-editor-root|\.cm-editor)\s*$/.test(rule[1].trim())) assert.doesNotMatch(rule[2], /(?:^|;)\s*background(?:-color)?\s*:/, rule[1]);
+  }
+});

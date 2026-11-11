@@ -14,6 +14,8 @@ import { CommentPanel, type CommentPanelState } from './comment-panel';
 import { applyShironePresentation, createWysiwygExtension, enhanceCodeBlocks, warmCodePreviews } from './wysiwyg';
 import { ensureExpressiveCodeStyles } from './shirone/extensions.js';
 import { installShironeInteractions } from './shirone/interactions.js';
+// Ported 5173 editor rules first; editor-parity.css then applies this host's corrections.
+import './shirone/teamwiki-editor.css';
 import './shirone/editor-parity.css';
 
 declare function acquireVsCodeApi<State>(): {

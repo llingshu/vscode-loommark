@@ -354,3 +354,67 @@ body.vscode-dark .loommark-workspace[data-loommark-presentation-theme="shirone-m
       .cm-line.cm-loommark-shirone-line-close, .cm-loommark-code-toolbar:not(.theme-starlight)) {
   background: transparent;
 }
+
+/* Host isolation for the Shirone M3 presentation.
+   5173 renders LoomMark Core on a page that defines no `--vscode-*` variables, so every Core rule
+   that reads one resolves to its built-in fallback (plain inline code, no focus rail on heading
+   labels, Core's own widget colors). Inside a VS Code Webview the same rules pick up the active
+   VS Code theme instead and diverge from the reference. `initial` makes each `var()` take its
+   fallback again, restoring the 5173 result inside the editor only. The two editor colors are the
+   exception: 5173 maps them to M3 tokens (`extension-demo.css` "Editor deep theming"), so they do too; the classic LoomMark theme
+   and the extension's own chrome keep their VS Code integration. The list mirrors the variables
+   Core's stylesheet reads (checked by test/webview-parity.test.mjs). */
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .loommark-editor-root {
+  --vscode-button-border: initial;
+  --vscode-button-secondaryBackground: initial;
+  --vscode-button-secondaryForeground: initial;
+  --vscode-button-secondaryHoverBackground: initial;
+  --vscode-descriptionForeground: initial;
+  --vscode-editor-background: var(--surface-container-low);
+  --vscode-editorCursor-foreground: initial;
+  --vscode-editor-findMatchBackground: initial;
+  --vscode-editor-findMatchHighlightBackground: initial;
+  --vscode-editor-font-family: initial;
+  --vscode-editor-font-size: initial;
+  --vscode-editor-foreground: var(--on-surface);
+  --vscode-editor-selectionBackground: initial;
+  --vscode-editorWidget-background: initial;
+  --vscode-editorWidget-border: initial;
+  --vscode-editorWidget-foreground: initial;
+  --vscode-errorForeground: initial;
+  --vscode-focusBorder: initial;
+  --vscode-font-family: initial;
+  --vscode-foreground: initial;
+  --vscode-input-background: initial;
+  --vscode-input-border: initial;
+  --vscode-input-foreground: initial;
+  --vscode-list-hoverBackground: initial;
+  --vscode-list-hoverForeground: initial;
+  --vscode-list-inactiveSelectionBackground: initial;
+  --vscode-list-inactiveSelectionForeground: initial;
+  --vscode-sideBar-background: initial;
+  --vscode-sideBar-border: initial;
+  --vscode-sideBar-foreground: initial;
+  --vscode-sideBarSectionHeader-border: initial;
+  --vscode-textCodeBlock-background: initial;
+  --vscode-textLink-activeForeground: initial;
+  --vscode-textLink-foreground: initial;
+  --vscode-textPreformat-foreground: initial;
+  --vscode-toolbar-hoverBackground: initial;
+  --vscode-widget-border: initial;
+}
+
+/* 5173 applies global zero-specificity resets (`* { box-sizing: border-box }` in the app stylesheet
+   and Mantine) plus `font-synthesis: none` on :root. Shirone rules such as
+   `.m3-admonition__header { min-height; padding }` are written against the border-box reset, while
+   Expressive Code's own content-box rules must still win, so the selector keeps zero specificity
+   with :where(). Without the synthesis rule, code comments get faux italics that 5173 never shows. */
+:where(.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .loommark-editor-root) *,
+:where(.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .loommark-editor-root) *::before,
+:where(.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .loommark-editor-root) *::after {
+  box-sizing: border-box;
+}
+
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .loommark-editor-root {
+  font-synthesis: none;
+}
