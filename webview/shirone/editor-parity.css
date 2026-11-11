@@ -179,6 +179,21 @@
   background-color: var(--loommark-code-surface);
   color: var(--loommark-code-ink);
 }
+/* The scheme variables above live on the toolbar, but the editable code lines are its siblings,
+   not descendants, so they cannot inherit them. Only the revealed block has a toolbar, so the
+   sibling combinator (as in Core) reaches exactly that block's lines. */
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] > .loommark-editor-root > .cm-editor .cm-loommark-code-toolbar.theme-starlight ~ .cm-loommark-code-block-line {
+  --loommark-code-surface: #22242b;
+  --loommark-code-ink: #d8dbe5;
+  --loommark-code-gutter-ink: #9296a3;
+  --loommark-code-gutter-edge: #34363e;
+}
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] > .loommark-editor-root > .cm-editor .cm-loommark-code-toolbar.theme-starlight.scheme-light ~ .cm-loommark-code-block-line {
+  --loommark-code-surface: #f5f6f8;
+  --loommark-code-ink: #242a33;
+  --loommark-code-gutter-ink: #737d8c;
+  --loommark-code-gutter-edge: #d3d7df;
+}
 .loommark-workspace[data-loommark-presentation-theme="shirone-m3"] > .loommark-editor-root > .cm-editor .cm-loommark-code-title {
   align-self: stretch;
   display: inline-flex;
@@ -190,6 +205,9 @@
   color: var(--on-surface, #24292e);
   font: 12px/1 var(--m3e-font-mono-family);
   white-space: nowrap;
+}
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] > .loommark-editor-root > .cm-editor .cm-loommark-code-toolbar.theme-starlight .cm-loommark-code-title {
+  color: var(--loommark-code-titlebar-ink);
 }
 .loommark-workspace[data-loommark-presentation-theme="shirone-m3"] > .loommark-editor-root > .cm-editor .cm-loommark-code-language {
   flex: none;

@@ -155,3 +155,12 @@ test('ported 5173 source-layer rules load before host corrections and keep the t
     if (/(?:\]|\.loommark-editor-root|\.cm-editor)\s*$/.test(rule[1].trim())) assert.doesNotMatch(rule[2], /(?:^|;)\s*background(?:-color)?\s*:/, rule[1]);
   }
 });
+
+test('revealed Starlight code lines receive their scheme surface as toolbar siblings', async () => {
+  const parity = await read('webview/shirone/editor-parity.css');
+  for (const scheme of ['theme-starlight', 'theme-starlight.scheme-light']) {
+    const rules = [...parity.matchAll(new RegExp(`\\.cm-loommark-code-toolbar\\.${scheme.replace('.', '\\.')} ~ \\.cm-loommark-code-block-line \\{([^}]*)\\}`, 'g'))];
+    assert.ok(rules.some(rule => /--loommark-code-surface:/.test(rule[1]) && /--loommark-code-ink:/.test(rule[1])), scheme);
+  }
+  assert.match(parity, /\.cm-loommark-code-toolbar\.theme-starlight \.cm-loommark-code-title \{\s*color: var\(--loommark-code-titlebar-ink\);/);
+});
