@@ -1,8 +1,10 @@
-import { createLoomMarkEditor, createShironeEditorExtensions, type CommentController, type CommentThread, type EditorConfiguration, type LoomMarkEditor } from '@llingshu/loommark-core';
-import { EditorView } from '@codemirror/view';
+import { createLoomMarkEditor, type CommentController, type CommentThread, type EditorConfiguration, type LoomMarkEditor } from '@llingshu/loommark-core';
+import { EditorView, keymap } from '@codemirror/view';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { buildCommentTree } from '../src/comment-view-model';
+import type { HostEditorConfiguration, PresentationTheme } from '../src/protocol';
 import './comment-panel.css';
+import { applyShironePresentation, createWysiwygExtension, enhanceCodeBlocks, renderCommentComponents, warmCodePreviews } from './wysiwyg';
 
 const paths: Record<string, string> = {
   number: 'M5 3 3 21M15 3l-2 18M1 9h19M0 15h19',
@@ -15,6 +17,7 @@ const paths: Record<string, string> = {
   expand: 'm9 18 6-6-6-6',
   reply: 'M4 4v8a4 4 0 0 0 4 4h12m-5-5 5 5-5 5',
   add: 'M12 5v14M5 12h14',
+  comment: 'M20 11.5a8 8 0 0 1-8 8H4l2-4.2A8 8 0 1 1 20 11.5Z',
 };
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag); node.className = cls;
@@ -32,13 +35,11 @@ function button(label: string, action: () => void, glyph?: string): HTMLButtonEl
   b.type = 'button'; b.title = label; b.setAttribute('aria-label', label);
   if (glyph) b.append(icon(glyph)); b.addEventListener('click', action); return b;
 }
-// Build only safe DOM nodes from Markdown; raw HTML and executable URL schemes remain text.
 type MarkdownNode = { type: string; value?: string; url?: string; alt?: string | null; ordered?: boolean | null; children?: MarkdownNode[] };
-function markdown(source: string, openLink: (href: string) => void): HTMLElement {
-  const root = el('div', 'lmp-markdown');
+function renderCommentBody(source: string, theme: PresentationTheme, openLink: (href: string) => void): HTMLElement {
+  const root = el('div', theme === 'shirone-m3' ? 'custom-md lmp-comment-body' : 'lmp-comment-body');
   const render = (node: MarkdownNode): Node => {
-    if (node.type === 'text') return document.createTextNode(node.value ?? '');
-    if (node.type === 'html') return document.createTextNode(node.value ?? '');
+    if (node.type === 'text' || node.type === 'html') return document.createTextNode(node.value ?? '');
     const tags: Record<string, string> = { paragraph: 'p', strong: 'strong', emphasis: 'em', inlineCode: 'code', code: 'pre', blockquote: 'blockquote', list: node.ordered ? 'ol' : 'ul', listItem: 'li', break: 'br', heading: 'strong', thematicBreak: 'hr' };
     if (node.type === 'link') {
       const link = el('a');
@@ -53,9 +54,20 @@ function markdown(source: string, openLink: (href: string) => void): HTMLElement
     for (const child of node.children ?? []) target.append(render(child));
     return target;
   };
-  for (const node of fromMarkdown(source).children) root.append(render(node)); return root;
+  const appendMarkdown = (segment: string): void => {
+    for (const node of fromMarkdown(segment).children) root.append(render(node));
+  };
+  let cursor = 0;
+  for (const block of renderCommentComponents(source)) {
+    appendMarkdown(source.slice(cursor, block.from));
+    const template = document.createElement('template');
+    template.innerHTML = block.html;
+    root.append(template.content);
+    cursor = block.to;
+  }
+  appendMarkdown(source.slice(cursor));
+  return root;
 }
-
 export type Composer = { key: string; thread?: string; message?: string; replyTo?: string; from?: number; to?: number; source: string; body: string };
 export type CommentPanelState = { drafts: Composer[] };
 export class CommentPanel {
@@ -68,11 +80,22 @@ export class CommentPanel {
   private composer: Composer | undefined;
   private readonly drafts = new Map<string, Composer>();
   private readonly miniEditors = new Map<HTMLElement, LoomMarkEditor>();
+  private contextMenu: HTMLElement | undefined;
   private tools: { thread: string; kind: 'number' | 'color' | 'delete' | 'deleteMessage'; message?: string } | undefined;
   private readonly unsubscribe: () => void;
   private floatPosition: { x: number; y: number } | undefined;
   private drag: { dx: number; dy: number } | undefined;
-  private readonly onKey = (event: KeyboardEvent): void => { if (event.key === 'Escape') this.closeFloat(); };
+  private readonly onKey = (event: KeyboardEvent): void => { if (event.key === 'Escape') { this.closeContextMenu(); this.closeFloat(); } };
+  private readonly onDocumentPointer = (event: PointerEvent): void => {
+    if (this.contextMenu && !(event.target instanceof Node && this.contextMenu.contains(event.target))) this.closeContextMenu();
+  };
+  private readonly onOutlineOpen = (event: MouseEvent): void => {
+    if (window.innerWidth >= 1120 || !this.root.classList.contains('lmp-sidebar-open') ||
+        !(event.target instanceof Element) || !event.target.closest('.loommark-outline-fab')) return;
+    this.root.classList.remove('lmp-sidebar-open');
+    this.updateToggle(false);
+    this.render();
+  };
   private readonly onMove = (event: PointerEvent): void => {
     if (!this.drag) return;
     const x = Math.max(8, Math.min(window.innerWidth - Math.min(380, window.innerWidth - 16) - 8, event.clientX - this.drag.dx));
@@ -84,11 +107,12 @@ export class CommentPanel {
     private readonly root: HTMLElement,
     private readonly controller: CommentController,
     private readonly openLink: (href: string, wiki: boolean) => Promise<{ status: 'opened' | 'error'; resolvedUri?: string; error?: string }>,
-    private configuration: EditorConfiguration,
+    private configuration: HostEditorConfiguration,
     private readonly resourceBase: string,
     private wikiFiles: string[],
     state?: CommentPanelState,
     private readonly onDraftState: (state: CommentPanelState) => void = () => {},
+    private readonly prepareSelection: () => Promise<boolean> = async () => true,
   ) {
     for (const draft of state?.drafts ?? []) {
       if (draft && typeof draft.key === 'string' && typeof draft.body === 'string' && typeof draft.source === 'string') this.drafts.set(draft.key, { ...draft });
@@ -96,6 +120,9 @@ export class CommentPanel {
     this.rail.setAttribute('aria-label', '批注侧栏'); this.floating.setAttribute('aria-label', '批注浮窗'); this.floating.hidden = true;
     this.toggle = button('收起批注侧栏', () => {
       const open = !this.root.classList.contains('lmp-sidebar-open');
+      if (open && window.innerWidth < 1120 && !this.root.classList.contains('outline-collapsed')) {
+        this.root.querySelector<HTMLButtonElement>('.loommark-outline-toggle')?.click();
+      }
       this.root.classList.toggle('lmp-sidebar-open', open);
       this.updateToggle(open);
       this.render();
@@ -104,22 +131,36 @@ export class CommentPanel {
     root.classList.add('lmp-sidebar-open'); root.append(this.rail, this.floating, this.toggle);
     this.error.setAttribute('role', 'alert');
     this.unsubscribe = controller.subscribe(() => this.render());
+    root.addEventListener('click', this.onOutlineOpen, true);
     window.addEventListener('keydown', this.onKey); window.addEventListener('pointermove', this.onMove); window.addEventListener('pointerup', this.onUp);
+    document.addEventListener('pointerdown', this.onDocumentPointer, true);
     this.render();
   }
   getDraftState(): CommentPanelState { return { drafts: Array.from(this.drafts.values(), draft => ({ ...draft })) }; }
-  updateConfiguration(configuration: EditorConfiguration): void {
+  updateConfiguration(configuration: HostEditorConfiguration): void {
+    const authorVisibilityChanged = this.configuration.commentShowAuthor !== configuration.commentShowAuthor;
+    const presentationChanged = this.configuration.presentationTheme !== configuration.presentationTheme;
     this.configuration = configuration;
-    for (const mini of this.miniEditors.values()) mini.updateConfiguration(this.miniConfiguration());
+    for (const [host, mini] of this.miniEditors) {
+      host.dataset.loommarkPresentationTheme = configuration.presentationTheme;
+      applyShironePresentation(host, configuration.presentationTheme ?? 'shirone-m3', document.body.classList.contains('vscode-dark'));
+      mini.updateConfiguration(this.miniConfiguration());
+      mini.refresh();
+      requestAnimationFrame(() => enhanceCodeBlocks(host));
+    }
+    if (authorVisibilityChanged || presentationChanged) this.render();
   }
   updateWikiFiles(wikiFiles: string[]): void {
     this.wikiFiles = wikiFiles;
     for (const mini of this.miniEditors.values()) mini.setWikiFiles(wikiFiles);
   }
   destroy(): void {
+    this.closeContextMenu();
     this.destroyMiniEditors();
     this.unsubscribe(); this.rail.remove(); this.floating.remove(); this.toggle.remove(); this.root.classList.remove('lmp-sidebar-open');
+    this.root.removeEventListener('click', this.onOutlineOpen, true);
     window.removeEventListener('keydown', this.onKey); window.removeEventListener('pointermove', this.onMove); window.removeEventListener('pointerup', this.onUp);
+    document.removeEventListener('pointerdown', this.onDocumentPointer, true);
   }
   open(id: string): void {
     const view = this.controller.getView();
@@ -129,17 +170,38 @@ export class CommentPanel {
       this.floatPosition = { x: Math.max(8, Math.min(window.innerWidth - Math.min(380, window.innerWidth - 16) - 8, rect.left)), y: Math.max(8, Math.min(window.innerHeight - 300, rect.bottom + 12)) };
     }
     this.active = id; this.composer = Array.from(this.drafts.values()).reverse().find(draft => draft.thread === id); this.tools = undefined; this.controller.select(id);
-    this.floating.hidden = false; this.render();
+    if (!document.body.classList.contains('loommark-comments-view')) this.floating.hidden = false;
+    this.render();
+    if (document.body.classList.contains('loommark-comments-view')) {
+      const reducedMotion = document.body.classList.contains('vscode-reduce-motion') || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.rail.querySelector<HTMLElement>(`[data-thread-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
+    }
   }
-  create(): void {
+  async create(): Promise<void> {
+    if (!await this.prepareSelection()) { this.fail('无法读取正文选区，请先激活 LoomMark 编辑器。'); return; }
     const range = this.controller.getView()?.state.selection.main;
     if (!range || range.empty) { this.fail('请先在正文选择需要批注的文字或完整组件。'); return; }
     this.active = undefined; this.tools = undefined;
     this.composer = { key: 'new', from: range.from, to: range.to, source: this.controller.getSource(), body: this.drafts.get('new')?.body ?? '' };
     this.drafts.set('new', this.composer);
-    this.floating.hidden = false; this.render(); this.focusComposer(this.floating, this.composer.key);
+    if (!document.body.classList.contains('loommark-comments-view')) this.floating.hidden = false;
+    this.render(); this.focusComposer(document.body.classList.contains('loommark-comments-view') ? this.rail : this.floating, this.composer.key);
   }
   private closeFloat(): void { this.floating.hidden = true; this.composer = undefined; this.tools = undefined; }
+  private closeContextMenu(): void { this.contextMenu?.remove(); this.contextMenu = undefined; }
+  private showContextMenu(event: MouseEvent | KeyboardEvent, actions: [string, () => void][]): void {
+    event.preventDefault(); event.stopPropagation(); this.closeContextMenu();
+    const menu = el('div', 'lmp-context-menu'); menu.setAttribute('role', 'menu');
+    for (const [label, action] of actions) {
+      const item = button(label, () => { this.closeContextMenu(); action(); });
+      item.setAttribute('role', 'menuitem'); menu.append(item);
+    }
+    document.body.append(menu); this.contextMenu = menu;
+    const rect = event instanceof MouseEvent ? { x: event.clientX, y: event.clientY } : (event.target as HTMLElement).getBoundingClientRect();
+    menu.style.left = `${Math.max(4, Math.min(rect.x, window.innerWidth - menu.offsetWidth - 4))}px`;
+    menu.style.top = `${Math.max(4, Math.min(rect.y, window.innerHeight - menu.offsetHeight - 4))}px`;
+    menu.querySelector<HTMLButtonElement>('button')?.focus();
+  }
   private fail(message: string): void {
     this.error.textContent = message;
     this.root.classList.add('lmp-sidebar-open');
@@ -150,12 +212,13 @@ export class CommentPanel {
     this.toggle.setAttribute('aria-expanded', String(open));
     this.toggle.setAttribute('aria-label', open ? '收起批注侧栏' : '展开批注侧栏');
     this.toggle.title = open ? '收起批注侧栏' : '展开批注侧栏';
-    this.toggle.replaceChildren(icon(open ? 'collapse' : 'expand'));
+    this.toggle.replaceChildren(icon(open ? 'collapse' : 'comment'));
   }
   private miniConfiguration(): EditorConfiguration {
     return {
       ...this.configuration,
       outline: 'off',
+      cardMode: 'off',
       background: { ...this.configuration.background, enabled: false, status: 'disabled', imageUri: undefined },
       cardImage: { ...this.configuration.cardImage, enabled: false, status: 'disabled', imageUris: [] },
     };
@@ -175,7 +238,27 @@ export class CommentPanel {
       const key = host.dataset.composerKey!;
       const draft = this.drafts.get(key);
       if (!draft) continue;
+      const form = host.closest('form');
+      const presentationTheme: PresentationTheme = this.configuration.presentationTheme ?? 'shirone-m3';
+      host.dataset.loommarkPresentationTheme = presentationTheme;
+      applyShironePresentation(host, presentationTheme, document.body.classList.contains('vscode-dark'));
+      const observer = new MutationObserver(() => enhanceCodeBlocks(host));
+      observer.observe(host, { childList: true, subtree: true });
       const miniRef: { editor?: LoomMarkEditor } = {};
+      let previewGeneration = 0;
+      let previewTimer: number | undefined;
+      const schedulePreview = (source: string): void => {
+        const generation = ++previewGeneration;
+        if (previewTimer !== undefined) window.clearTimeout(previewTimer);
+        previewTimer = window.setTimeout(() => {
+          previewTimer = undefined;
+          void warmCodePreviews(source).then(changed => {
+            if (!changed || generation !== previewGeneration || miniRef.editor?.getText() !== source) return;
+            miniRef.editor.refresh();
+            requestAnimationFrame(() => enhanceCodeBlocks(host));
+          }).catch(error => console.warn('[LoomMark] Comment code preview failed', error));
+        }, 60);
+      };
       const mini = createLoomMarkEditor(host, {
         ...this.miniConfiguration(),
         text: draft.body,
@@ -188,10 +271,15 @@ export class CommentPanel {
         onOpenLink: (href, wiki) => this.openLink(href, wiki),
         onStateChange: () => {},
         extensions: [
-          createShironeEditorExtensions({ mode: 'components' }),
+          createWysiwygExtension({ theme: presentationTheme, dark: document.body.classList.contains('vscode-dark') }),
+          keymap.of([{ key: 'Mod-Enter', preventDefault: true, run: () => {
+            form?.requestSubmit();
+            return true;
+          } }]),
           EditorView.updateListener.of((update) => {
             if (!update.docChanged) return;
             const text = update.state.doc.toString();
+            schedulePreview(text);
             draft.body = text;
             this.onDraftState(this.getDraftState());
             for (const [otherHost, other] of this.miniEditors) {
@@ -201,7 +289,17 @@ export class CommentPanel {
         ],
       });
       miniRef.editor = mini;
+      schedulePreview(mini.getText());
+      const originalDestroy = mini.destroy.bind(mini);
+      mini.destroy = () => {
+        previewGeneration++;
+        if (previewTimer !== undefined) window.clearTimeout(previewTimer);
+        miniRef.editor = undefined;
+        observer.disconnect();
+        originalDestroy();
+      };
       this.miniEditors.set(host, mini);
+      requestAnimationFrame(() => enhanceCodeBlocks(host));
     }
   }
   private focusComposer(surface: ParentNode, key: string): void {
@@ -227,12 +325,16 @@ export class CommentPanel {
   private renderComposer(): HTMLElement {
     const draft = this.composer!;
     const form = el('form', 'lmp-composer');
+    const shell = el('div', 'lmp-mini-shell');
     const editorHost = el('div', 'lmp-mini-editor-host');
     editorHost.dataset.composerKey = draft.key;
     editorHost.setAttribute('aria-label', draft.message ? '编辑评论' : '评论内容');
-    const submit = el('button', 'lmp-submit', draft.message ? '保存' : draft.thread ? '回复' : '添加批注'); submit.type = 'submit';
-    const cancel = button('取消', () => { this.drafts.delete(draft.key); this.composer = undefined; this.render(); });
-    form.append(editorHost, el('span', 'lmp-hint', 'LoomMark · Ctrl/⌘ + Enter 保存'), cancel, submit);
+    const submit = el('button', 'lmp-submit', draft.message ? '保存修改' : draft.thread ? '回复' : '添加批注'); submit.type = 'submit';
+    const cancel = button(draft.message ? '取消编辑' : '取消', () => { this.drafts.delete(draft.key); this.composer = undefined; this.render(); });
+    const foot = el('div', 'lmp-mini-foot');
+    foot.append(cancel, submit);
+    shell.append(editorHost, foot);
+    form.append(shell);
     form.addEventListener('submit', e => {
       e.preventDefault();
       const mountedHost = Array.from(form.querySelectorAll<HTMLElement>('.lmp-mini-editor-host'))[0];
@@ -274,20 +376,44 @@ export class CommentPanel {
       this.tools = undefined;
     }); }); return form;
   }
+  private reattach(thread: CommentThread): void {
+    void this.prepareSelection().then(ok => this.run(() => {
+      if (!ok) throw new Error('无法读取正文选区。');
+      const range = this.controller.getView()?.state.selection.main;
+      if (!range || range.empty) throw new Error('请先在正文选中新的批注目标。');
+      this.controller.reattach(thread.id, range.from, range.to);
+      this.active = thread.id;
+      this.controller.select(thread.id, true);
+    }));
+  }
   private card(thread: CommentThread, floating = false): HTMLElement {
     const card = el('article', `lmp-thread${thread.id === this.active ? ' is-active' : ''}`); card.dataset.threadId = thread.id;
-    const header = el('header', 'lmp-thread-head');
-    header.append(el('span', 'lmp-number', String(thread.displayNumber)), el('span', `lmp-status${thread.status === 'resolved' ? ' is-resolved' : ''}`, thread.orphan ? '锚点丢失' : thread.status === 'resolved' ? '已解决' : '未解决'));
-    const tools = el('div', 'lmp-headtools');
     const showTool = (kind: 'number' | 'color' | 'delete'): void => { this.tools = { thread: thread.id, kind }; this.render(); };
-    const color = button('更改颜色', () => showTool('color'), 'color'); color.style.color = thread.color ?? '#b06d12';
-    tools.append(button('更改编号', () => showTool('number'), 'number'), color, button('删除讨论', () => showTool('delete'), 'delete'), button(thread.orphan ? '将讨论绑定到当前正文选区' : '定位正文', () => this.run(() => {
-      if (thread.orphan) { const r = this.controller.getView()?.state.selection.main; if (!r || r.empty) throw new Error('请先选择新的正文目标。'); this.controller.reattach(thread.id, r.from, r.to); }
+    card.addEventListener('contextmenu', event => {
+      if (event.target instanceof Element && event.target.closest('.lmp-composer')) return;
+      this.showContextMenu(event, [
+      ['补充一条回复', () => this.compose(thread)],
+      ['更改编号', () => showTool('number')],
+      ['更改颜色', () => showTool('color')],
+      ['重新绑定到正文选区', () => this.reattach(thread)],
+      ['删除讨论', () => showTool('delete')],
+    ]); });
+    const header = el('header', 'lmp-thread-head');
+    const number = el('span', 'lmp-number', String(thread.displayNumber));
+    number.style.backgroundColor = /^#[0-9a-f]{6}$/i.test(thread.color ?? '') ? thread.color! : '#b06d12';
+    header.append(number);
+    if (thread.orphan || thread.status === 'resolved') header.append(el('span', `lmp-status${thread.status === 'resolved' ? ' is-resolved' : ''}`, thread.orphan ? '锚点丢失' : '已解决'));
+    const tools = el('div', 'lmp-headtools');
+    tools.append(button('补充一条回复', () => this.compose(thread), 'reply'), button('定位正文/重新绑定', () => {
+      if (thread.orphan) { this.reattach(thread); return; }
+      void this.prepareSelection().then(ok => this.run(() => {
+      if (!ok) throw new Error('无法读取正文选区。');
       this.active = thread.id; this.controller.select(thread.id, true);
-    }), 'locate'), button(thread.status === 'resolved' ? '重新打开' : '标记已解决', () => this.run(() => this.controller.setStatus(thread.id, thread.status === 'resolved' ? 'open' : 'resolved')), 'resolve'));
+    })); }, 'locate'), button(thread.status === 'resolved' ? '重新打开' : '标记已解决', () => this.run(() => this.controller.setStatus(thread.id, thread.status === 'resolved' ? 'open' : 'resolved')), 'resolve'));
     if (floating) tools.append(button('关闭浮窗', () => this.closeFloat(), 'close'));
     header.append(tools); card.append(header);
-    const quote = button(thread.quote ?? '锚点已丢失，选择正文后点击重新绑定', () => { this.active = thread.id; this.controller.select(thread.id, true); this.render(); }); quote.className = 'lmp-quote'; card.append(quote);
+    const quote = button(thread.quote ?? '锚点已丢失', () => { this.active = thread.id; this.controller.select(thread.id, true); this.render(); });
+    quote.className = 'lmp-quote'; quote.title = thread.quote ?? '锚点已丢失'; card.append(quote);
     if (thread.orphan) card.append(el('p', 'lmp-reattach-hint', '在正文中选中新的目标，再点右上角准星重新绑定。'));
     if (this.tools?.thread === thread.id) card.append(this.renderTools(thread));
     const projection = buildCommentTree({ ...this.controller.getModel(), threads: [thread], diagnostics: [] }).find(n => n.kind === 'thread');
@@ -295,29 +421,51 @@ export class CommentPanel {
     const renderMessage = (node: NonNullable<typeof projection>): HTMLElement => {
       const message = thread.messages.find(m => m.id === node.messageId)!;
       const row = el('section', 'lmp-message');
-      const avatar = el('span', `lmp-avatar${message.legacy ? ' is-legacy' : ''}`, message.author?.slice(0, 1) ?? '匿');
       const main = el('div', 'lmp-message-main'); const meta = el('div', 'lmp-meta');
-      meta.append(el('strong', '', message.author || '匿名'));
+      if (this.configuration.commentShowAuthor) meta.append(el('strong', '', message.author || '匿名'));
       if (message.legacy) meta.append(el('span', 'lmp-legacy', '旧旁注'));
-      if (message.at) { const time = el('time', '', message.at.match(/T(\d{2}:\d{2})/)?.[1] ?? message.at); time.dateTime = message.at; time.title = message.at; meta.append(time); }
-      main.append(meta, markdown(message.body, href => { void this.openLink(href, false); }));
-      const actions = el('div', 'lmp-actions');
-      actions.append(button('编辑', () => this.compose(thread, message.id, true)), button('删除', () => { this.tools = { thread: thread.id, kind: 'deleteMessage', message: message.id }; this.render(); }), button('↳ 回复', () => this.compose(thread, message.id)));
-      main.append(actions); row.append(avatar, main);
+      if (this.configuration.commentShowAuthor && message.at) { const time = el('time', '', message.at.match(/T(\d{2}:\d{2})/)?.[1] ?? message.at); time.dateTime = message.at; time.title = message.at; meta.append(time); }
+      if (meta.childNodes.length) main.append(meta);
+      if (this.composer?.thread === thread.id && this.composer.message === message.id) main.append(this.renderComposer());
+      else {
+        const content = renderCommentBody(message.body, this.configuration.presentationTheme, href => { void this.openLink(href, false); });
+        content.classList.add('lmp-editable');
+        content.tabIndex = 0; content.setAttribute('role', 'button');
+        content.setAttribute('aria-label', '编辑批注内容');
+        content.addEventListener('click', event => {
+          if (event.target instanceof Element && event.target.closest('a,button,input,select,textarea')) return;
+          this.compose(thread, message.id, true);
+        });
+        content.addEventListener('keydown', event => {
+          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.compose(thread, message.id, true); }
+          if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) this.showContextMenu(event, [
+            ['回复此条', () => this.compose(thread, message.id)],
+            ['删除此条', () => { this.tools = { thread: thread.id, kind: 'deleteMessage', message: message.id }; this.render(); }],
+          ]);
+        });
+        main.append(content);
+      }
+      row.addEventListener('contextmenu', event => {
+        if (event.target instanceof Element && event.target.closest('.lmp-composer')) return;
+        this.showContextMenu(event, [
+        ['回复此条', () => this.compose(thread, message.id)],
+        ['删除此条', () => { this.tools = { thread: thread.id, kind: 'deleteMessage', message: message.id }; this.render(); }],
+      ]); });
+      row.append(main);
       if (node.children.length) { const nested = el('div', 'lmp-replies'); nested.append(...node.children.map(renderMessage)); row.append(nested); }
       return row;
     };
     messages.append(...(projection?.children ?? []).map(renderMessage)); card.append(messages);
-    if (this.composer?.thread === thread.id) card.append(this.renderComposer());
-    else { const reply = button('↳ 补充一条回复', () => this.compose(thread)); reply.classList.add('lmp-add-reply'); card.append(reply); }
+    if (this.composer?.thread === thread.id && !this.composer.message) card.append(this.renderComposer());
     return card;
   }
   private render(): void {
+    this.closeContextMenu();
     this.destroyMiniEditors();
     this.onDraftState(this.getDraftState());
     const model = this.controller.getModel(); const scroll = this.rail.querySelector('.lmp-list')?.scrollTop ?? 0;
     const header = el('header', 'lmp-rail-head'); const top = el('div', 'lmp-rail-top');
-    top.append(el('h2', '', '批注侧栏'), el('span', 'lmp-count', `${model.threads.filter(t => t.status !== 'resolved').length} 未解决 · ${model.threads.filter(t => t.status === 'resolved').length} 已解决`), button('添加批注', () => this.create(), 'add'));
+    top.append(el('h2', '', '批注'), button('添加批注', () => this.create(), 'add'));
     const isOpen = this.root.classList.contains('lmp-sidebar-open');
     this.updateToggle(isOpen);
     if (isOpen) top.append(this.toggle);
@@ -329,6 +477,7 @@ export class CommentPanel {
     const list = el('div', 'lmp-list');
     const threads = model.threads.filter(t => this.filter === 'all' || (this.filter === 'open' ? t.status !== 'resolved' : t.status === 'resolved'));
     list.append(...threads.map(t => this.card(t)));
+    if (document.body.classList.contains('loommark-comments-view') && this.composer && !this.composer.thread) list.prepend(this.renderComposer());
     if (!threads.length) list.append(el('p', 'lmp-empty', model.threads.length ? '没有符合条件的批注。' : '选择正文后，点击 + 添加批注。'));
     this.rail.replaceChildren(header, list); list.scrollTop = scroll;
     if (!isOpen) this.root.append(this.toggle);
@@ -346,5 +495,6 @@ export class CommentPanel {
       if (this.floatPosition) { this.floating.style.left = `${this.floatPosition.x}px`; this.floating.style.top = `${this.floatPosition.y}px`; }
     }
     this.mountMiniEditors();
+    requestAnimationFrame(() => enhanceCodeBlocks(this.rail));
   }
 }

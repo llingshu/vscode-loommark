@@ -9,17 +9,30 @@ import {
   singleSplice,
   type HeadingTreeNode,
 } from '@llingshu/loommark-core/pure';
-import type { BackgroundConfiguration, CardImageConfiguration, EditorConfiguration, HostToWebview, OutlineMode, EditorTheme, TableMode, TableStyle, OrderedListStyle, CardMode, PerformanceEvent } from './protocol';
+import type { BackgroundConfiguration, CardImageConfiguration, HostEditorConfiguration, HostToWebview, OutlineMode, EditorTheme, PresentationTheme, TableMode, TableStyle, OrderedListStyle, CardMode, PerformanceEvent } from './protocol';
 import { CARD_MODE_ORDER, isWebviewMessage } from './protocol';
 import { CommentTreeProvider } from './comment-view';
 import { isCurrentDocumentRevision } from './comment-sync-state';
 
 const viewType = 'loommark.editor';
 
-// Shipped default for loommark.cardBackgroundColors/cardBorderColors, matching package.json and
-// webview/main.ts's own copy (kept in sync manually; there is no shared runtime module between
-// the two bundles for a six-entry constant).
-const DEFAULT_CARD_COLORS = ['#7c3aed', '#2563eb', '#168a72', '#b46a08', '#be3455', '#087f8c'];
+const LOOMMARK_CARD_COLORS = ['#7c3aed', '#2563eb', '#168a72', '#b46a08', '#be3455', '#087f8c'];
+// Core treats an empty palette as no fill. Keep the frame in the active M3 neutral tone.
+const SHIRONE_CARD_BACKGROUNDS: string[] = [];
+const SHIRONE_CARD_BORDERS = ['var(--outline)'];
+
+function configuredOrThemeDefault<T>(configuration: vscode.WorkspaceConfiguration, key: string, themeDefault: T): T {
+  const inspected = configuration.inspect<T>(key);
+  const hasExplicitValue = inspected && [
+    inspected.globalValue,
+    inspected.workspaceValue,
+    inspected.workspaceFolderValue,
+    inspected.globalLanguageValue,
+    inspected.workspaceLanguageValue,
+    inspected.workspaceFolderLanguageValue,
+  ].some(value => value !== undefined);
+  return hasExplicitValue ? configuration.get<T>(key, themeDefault) : themeDefault;
+}
 
 const wikiFileCache = new Map<string, vscode.Uri[]>();
 
@@ -38,6 +51,8 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   commentTree.attachTreeView(commentTreeView);
   const provider = new LoomMarkProvider(context, commentTree);
+  const discussionView = new DiscussionViewProvider(context, provider, commentTree);
+  provider.setDiscussionView(discussionView);
   const outlineProvider = new MarkdownOutlineTree();
   const syncAssociation = () => syncDefaultEditorAssociation().catch((error: unknown) => {
     console.error('LoomMark could not update the default editor association.', error);
@@ -77,7 +92,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.commands.registerCommand('loommark.toggleCardMode', async () => {
       const configuration = vscode.workspace.getConfiguration('loommark');
-      const current = configuration.get<string>('cardMode', 'card');
+      const current = configuration.get<string>('cardMode', 'off');
       const index = CARD_MODE_ORDER.indexOf(current as CardMode);
       const next = CARD_MODE_ORDER[(index < 0 ? 0 : index + 1) % CARD_MODE_ORDER.length];
       await configuration.update('cardMode', next, vscode.ConfigurationTarget.Global);
@@ -88,6 +103,8 @@ export function activate(context: vscode.ExtensionContext): void {
       showCollapseAll: true,
     }),
     commentTreeView,
+    vscode.window.registerWebviewViewProvider('loommark.discussions', discussionView),
+    discussionView,
     commentTree,
     ...commentTree.registerCommands(),
     vscode.commands.registerCommand('loommark.revealHeading', async (ordinal: number) => {
@@ -140,9 +157,10 @@ async function syncDefaultEditorAssociation(): Promise<void> {
 function editorConfiguration(
   background: BackgroundConfiguration,
   cardImage: CardImageConfiguration,
-): EditorConfiguration {
+): HostEditorConfiguration {
   const configuration = vscode.workspace.getConfiguration('loommark');
-  const configuredTheme = configuration.get<string>('theme', 'vscode');
+  const configuredTheme = configuration.get<string>('theme', 'shirone-m3');
+  const presentationTheme: PresentationTheme = configuredTheme === 'loommark' ? 'loommark' : 'shirone-m3';
   const theme: EditorTheme = ['crepe', 'frame', 'nord'].includes(configuredTheme)
     ? configuredTheme as EditorTheme
     : 'vscode';
@@ -151,31 +169,37 @@ function editorConfiguration(
     ? configuredOutline as OutlineMode
     : 'both';
   const table: TableMode = configuration.get<string>('table', 'rich') === 'source' ? 'source' : 'rich';
-  const tableStyle: TableStyle = configuration.get<string>('tableStyle', 'grid') === 'ruled' ? 'ruled' : 'grid';
-  const configuredOrderedListStyle = configuration.get<string>('orderedListStyle', 'cycle');
+  const tableStyle: TableStyle = configuration.get<string>('tableStyle', 'ruled') === 'grid' ? 'grid' : 'ruled';
+  const configuredOrderedListStyle = configuration.get<string>('orderedListStyle', 'decimal');
   const orderedListStyle: OrderedListStyle = configuredOrderedListStyle === 'decimal'
     ? 'decimal'
     : configuredOrderedListStyle === 'cycle'
       ? 'cycle'
       : 'source';
-  const configuredCardMode = configuration.get<string>('cardMode', 'card');
+  const configuredCardMode = configuration.get<string>('cardMode', 'off');
   const cardMode: CardMode = CARD_MODE_ORDER.includes(configuredCardMode as CardMode)
     ? configuredCardMode as CardMode
     : 'card';
   return {
     syncDelay: configuration.get('syncDelay', 180),
     theme,
+    presentationTheme,
+    commentShowAuthor: configuration.get('comments.showAuthor', false),
     outline,
     table,
     tableStyle,
     orderedListStyle,
-    keyboardEditing: configuration.get('keyboardEditing', false),
+    keyboardEditing: configuration.get('keyboardEditing', true),
     listGuides: configuration.get('listGuides', true),
     cardMode,
-    cardBackgroundColors: configuration.get<string[]>('cardBackgroundColors', DEFAULT_CARD_COLORS),
-    cardBorderColors: configuration.get<string[]>('cardBorderColors', DEFAULT_CARD_COLORS),
-    cardBackgroundStrength: clampSetting(configuration.get('cardBackgroundStrength', 0.06), 0, 0.3),
-    cardBorderStrength: clampSetting(configuration.get('cardBorderStrength', 0.52), 0.15, 1),
+    cardBackgroundColors: configuredOrThemeDefault(configuration, 'cardBackgroundColors',
+      presentationTheme === 'shirone-m3' ? SHIRONE_CARD_BACKGROUNDS : LOOMMARK_CARD_COLORS),
+    cardBorderColors: configuredOrThemeDefault(configuration, 'cardBorderColors',
+      presentationTheme === 'shirone-m3' ? SHIRONE_CARD_BORDERS : LOOMMARK_CARD_COLORS),
+    cardBackgroundStrength: clampSetting(configuredOrThemeDefault(configuration, 'cardBackgroundStrength',
+      presentationTheme === 'shirone-m3' ? 0.03 : 0.06), 0, 0.3),
+    cardBorderStrength: clampSetting(configuredOrThemeDefault(configuration, 'cardBorderStrength',
+      presentationTheme === 'shirone-m3' ? 0.88 : 0.52), 0.15, 1),
     background,
     cardImage,
   };
@@ -406,6 +430,7 @@ class MarkdownOutlineTree implements vscode.TreeDataProvider<HeadingTreeNode>, v
 }
 
 class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Disposable {
+  private discussionView: DiscussionViewProvider | undefined;
   activeDocumentUri: vscode.Uri | undefined;
   private activePanel: vscode.WebviewPanel | undefined;
   private readonly panelsByDocument = new Map<string, vscode.WebviewPanel>();
@@ -420,6 +445,8 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
   readonly onDidChangeActiveDocument = this.activeDocumentEmitter.event;
 
   constructor(private readonly context: vscode.ExtensionContext, private readonly commentTree: CommentTreeProvider) {}
+
+  setDiscussionView(view: DiscussionViewProvider): void { this.discussionView = view; }
 
   async resolveCustomTextEditor(
     document: vscode.TextDocument,
@@ -475,7 +502,7 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
       if (panelDisposed) return Promise.resolve(false);
       return panel.webview.postMessage(message);
     };
-    const loadConfiguration = async (): Promise<EditorConfiguration> => {
+    const loadConfiguration = async (): Promise<HostEditorConfiguration> => {
       const background = await resolvedBackground(panel.webview, document);
       const cardImage = await resolvedCardImage(panel.webview);
       if (background.enabled && background.status !== 'loaded') {
@@ -604,7 +631,21 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
       }
       if (raw.type === 'commentOpen') {
         this.setActiveDocument(document, panel);
-        void this.commentTree.revealThread(raw.threadId);
+        await this.discussionView?.show({ threadId: raw.threadId });
+        return;
+      }
+      if (raw.type === 'openDiscussionView') {
+        await this.discussionView?.show();
+        return;
+      }
+      if (raw.type === 'openOutlineView') {
+        this.setActiveDocument(document, panel);
+        await vscode.commands.executeCommand('loommark.focusOutline');
+        return;
+      }
+      if (raw.type === 'openDiscussionComposer') {
+        this.setActiveDocument(document, panel);
+        await this.discussionView?.show({ compose: true });
         return;
       }
       if (raw.type === 'commentSelection') {
@@ -616,6 +657,7 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
         await post({ type: 'imagePasteResult', requestId: raw.requestId, ...result });
         return;
       }
+      if (raw.type !== 'edit') return;
 
       if (!isCurrentDocumentRevision(raw.baseRevision, documentRevision)) {
         const detail = 'The Markdown changed in VS Code before this Webview edit was saved. Copy the visible recovery text before reconnecting.';
@@ -876,7 +918,7 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} https: data:; style-src ${webview.cspSource} 'unsafe-inline'; font-src ${webview.cspSource} data:; script-src 'nonce-${nonce}';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} https: data:; media-src ${webview.cspSource} https: data:; style-src ${webview.cspSource} 'unsafe-inline'; font-src ${webview.cspSource} data:; script-src 'nonce-${nonce}' blob: 'wasm-unsafe-eval' 'unsafe-eval'; worker-src blob:; frame-src https:; child-src https:; connect-src https:;">
   <link rel="stylesheet" href="${stylesheet}">
   <title>LoomMark</title>
 </head>
@@ -886,6 +928,137 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
 </body>
 </html>`;
   }
+}
+
+class DiscussionViewProvider implements vscode.WebviewViewProvider, vscode.Disposable {
+  private view: vscode.WebviewView | undefined;
+  private document: vscode.TextDocument | undefined;
+  private ready = false;
+  private writing = false;
+  private viewMessages: vscode.Disposable | undefined;
+  private pendingAction: { threadId?: string; compose?: boolean } | undefined;
+  private readonly subscriptions: vscode.Disposable[];
+
+  constructor(
+    private readonly context: vscode.ExtensionContext,
+    private readonly editorProvider: LoomMarkProvider,
+    private readonly comments: CommentTreeProvider,
+  ) {
+    this.subscriptions = [
+      editorProvider.onDidChangeActiveDocument(document => { this.document = document; void this.refresh(); }),
+      vscode.workspace.onDidChangeTextDocument(event => {
+        if (event.document.uri.toString() !== this.document?.uri.toString() || !this.ready || this.writing) return;
+        void this.view?.webview.postMessage({ type: 'documentChanged', text: event.document.getText(), documentRevision: event.document.version } satisfies HostToWebview);
+      }),
+      vscode.workspace.onDidChangeConfiguration(event => {
+        if (event.affectsConfiguration('loommark') && this.document) void this.refresh();
+      }),
+    ];
+    this.document = comments.getActiveEditor()?.document;
+  }
+
+  resolveWebviewView(view: vscode.WebviewView): void {
+    this.viewMessages?.dispose();
+    this.view = view;
+    view.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, 'dist')] };
+    view.webview.html = this.html(view.webview);
+    this.viewMessages = view.webview.onDidReceiveMessage(raw => { void this.receive(raw); });
+    view.onDidDispose(() => { if (this.view === view) { this.view = undefined; this.ready = false; this.viewMessages?.dispose(); this.viewMessages = undefined; } });
+  }
+
+  async show(action: { threadId?: string; compose?: boolean } = {}): Promise<void> {
+    this.pendingAction = action;
+    await vscode.commands.executeCommand('workbench.view.explorer');
+    await vscode.commands.executeCommand('loommark.discussions.focus');
+    if (this.ready) await this.flushAction();
+  }
+
+  private async flushAction(): Promise<void> {
+    if (!this.ready || !this.view || !this.pendingAction) return;
+    const action = this.pendingAction;
+    this.pendingAction = undefined;
+    if (action.threadId) await this.view.webview.postMessage({ type: 'selectComment', threadId: action.threadId } satisfies HostToWebview);
+    if (action.compose) await this.view.webview.postMessage({ type: 'composeComment' } satisfies HostToWebview);
+  }
+
+  private async refresh(): Promise<void> {
+    if (!this.ready || !this.view) return;
+    const document = this.document;
+    if (!document) { await this.view.webview.postMessage({ type: 'sidebarEmpty' } satisfies HostToWebview); return; }
+    const directory = vscode.Uri.joinPath(document.uri, '..');
+    const workspaceFolder = vscode.workspace.getWorkspaceFolder(document.uri);
+    this.view.webview.options = {
+      ...this.view.webview.options,
+      localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, 'dist'), workspaceFolder?.uri ?? directory],
+    };
+    await this.view.webview.postMessage({
+      type: 'init', text: document.getText(), revision: document.version, documentKey: document.uri.toString(),
+      resourceBase: ensureTrailingSlash(this.view.webview.asWebviewUri(directory).toString()),
+      wikiFiles: [], ...editorConfiguration(backgroundConfigurationDefaults(), cardImageConfigurationDefaults()),
+    } satisfies HostToWebview);
+  }
+
+  private async receive(raw: unknown): Promise<void> {
+    if (!isWebviewMessage(raw) || !this.view) return;
+    if (raw.type === 'ready') { this.ready = true; await this.refresh(); await this.flushAction(); return; }
+    const document = this.document;
+    if (!document) return;
+    if (raw.type === 'sidebarSelectionRequest') {
+      try {
+        const active = this.comments.getActiveEditor();
+        if (!active || active.document.uri.toString() !== document.uri.toString()) throw new Error('No active LoomMark editor.');
+        const selection = await this.comments.requestSelection(active.panel);
+        if (this.document !== document) return;
+        await this.view.webview.postMessage({ type: 'sidebarSelection', from: selection.from, to: selection.to, source: selection.source, requestId: raw.requestId } satisfies HostToWebview);
+      } catch (error) {
+        await this.view.webview.postMessage({ type: 'sidebarSelection', requestId: raw.requestId, from: 0, to: 0, source: '', error: String(error) } satisfies HostToWebview);
+      }
+      return;
+    }
+    if (raw.type === 'openLink') {
+      const result = await openLink(raw.href, document, raw.wiki ?? false);
+      await this.view.webview.postMessage({ type: 'linkOpenResult', href: raw.href, ...result } satisfies HostToWebview);
+      return;
+    }
+    if (raw.type !== 'edit') return;
+    const active = this.comments.getActiveEditor();
+    if (!active || active.document.uri.toString() !== document.uri.toString()) return;
+    if (raw.baseRevision !== document.version) {
+      await this.view.webview.postMessage({ type: 'syncError', clientRevision: raw.clientRevision, error: '正文已变化，请重新打开讨论后重试。' } satisfies HostToWebview);
+      return;
+    }
+    try {
+      const selection = await this.comments.requestSelection(active.panel);
+      if (selection.source !== document.getText() || raw.baseRevision !== document.version || this.document !== document) {
+        throw new Error('正文已变化，请重新打开讨论后重试。');
+      }
+    } catch (error) {
+      await this.view.webview.postMessage({ type: 'syncError', clientRevision: raw.clientRevision, error: String(error) } satisfies HostToWebview);
+      return;
+    }
+    const splice = singleSplice(document.getText(), raw.text);
+    if (splice) {
+      const edit = new vscode.WorkspaceEdit();
+      edit.replace(document.uri, new vscode.Range(document.positionAt(splice.from), document.positionAt(splice.to)), splice.insert);
+      this.writing = true;
+      try {
+        if (!await vscode.workspace.applyEdit(edit)) throw new Error('VS Code rejected the comment edit.');
+      } catch (error) {
+        await this.view.webview.postMessage({ type: 'syncError', clientRevision: raw.clientRevision, error: String(error) } satisfies HostToWebview);
+        return;
+      } finally { this.writing = false; }
+    }
+    await this.view.webview.postMessage({ type: 'ack', clientRevision: raw.clientRevision, documentRevision: document.version, text: document.getText() } satisfies HostToWebview);
+  }
+
+  private html(webview: vscode.Webview): string {
+    const script = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview.js'));
+    const stylesheet = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview.css'));
+    const nonce = getNonce();
+    return `<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} https: data:; style-src ${webview.cspSource} 'unsafe-inline'; font-src ${webview.cspSource} data:; script-src 'nonce-${nonce}' blob: 'wasm-unsafe-eval' 'unsafe-eval'; worker-src blob:;"><link rel="stylesheet" href="${stylesheet}"></head><body class="loommark-comments-view"><div id="loommark-root"></div><script nonce="${nonce}" src="${script}"></script></body></html>`;
+  }
+
+  dispose(): void { this.viewMessages?.dispose(); for (const subscription of this.subscriptions) subscription.dispose(); }
 }
 
 type LinkOpenResult = {

@@ -1,0 +1,396 @@
+.custom-md .expressive-code {
+	margin-block: var(--m3e-space-4);
+}
+
+.custom-md .expressive-code ::selection {
+	background: var(--codeblock-selection);
+}
+
+.expressive-code .frame {
+	box-shadow: none !important;
+}
+
+
+.expressive-code .frame {
+	--code-action-top: var(--m3e-space-3);
+	--code-control-bg: var(--surface-container-high);
+	--code-control-bg-hover: var(--surface-container-highest);
+	--code-control-border: var(--outline-variant);
+	--code-control-color: var(--on-surface);
+}
+
+.expressive-code .frame pre[data-language]::before {
+	box-sizing: border-box;
+	border: 1px solid var(--code-control-border);
+	color: var(--code-control-color);
+	background: var(--code-control-bg);
+	box-shadow: var(--m3e-elevation-1);
+	font: var(--m3e-type-label-medium);
+	letter-spacing: 0;
+}
+
+.expressive-code .frame.is-terminal,
+.expressive-code .frame.has-title {
+	--code-action-top: calc(var(--button-spacing, 0px) + var(--m3e-space-1));
+}
+
+/* Terminal chrome is plain; only the explicit macOS variant shows window controls. */
+.expressive-code .frame.is-terminal .header::before {
+	display: none;
+}
+
+.expressive-code .frame.is-terminal.is-macos .header::before {
+	display: block;
+	opacity: 0.15;
+}
+
+/* Reference theme follows Expressive Code's frame geometry and only sets its palette. */
+.expressive-code .frame.theme-starlight {
+	--codeblock-bg: #262536;
+	--codeblock-head-bg: #17171f;
+	--codeblock-fg: #c1c1cb;
+	--codeblock-code-fg: #d6deeb;
+	--codeblock-border: #464556;
+	--codeblock-tab-bg: #17171f;
+	--codeblock-tab-accent: #c7c1f4;
+	--codeblock-dot: #333242;
+	--header-border-radius: 4.2px;
+	--tab-border-radius: 4.2px;
+	background: var(--codeblock-border) !important;
+	color: var(--codeblock-fg) !important;
+	border: 1px solid var(--codeblock-border) !important;
+	border-radius: 6px !important;
+	box-shadow: none !important;
+	overflow: hidden;
+}
+
+.expressive-code .frame.theme-starlight .header {
+	background: linear-gradient(to top, var(--codeblock-border) 1px, transparent 1px),
+		linear-gradient(var(--codeblock-head-bg), var(--codeblock-head-bg)) !important;
+	color: var(--codeblock-fg) !important;
+	border-color: var(--codeblock-border) !important;
+}
+
+.expressive-code .frame.theme-starlight .title {
+	background: var(--codeblock-tab-bg) !important;
+	color: var(--codeblock-fg) !important;
+	border-color: var(--codeblock-border) !important;
+	border-top-color: var(--codeblock-tab-accent) !important;
+	border-top-width: 2px !important;
+	font-family: Arial, Helvetica, sans-serif;
+	font-size: 0.9rem;
+	font-weight: 400;
+	padding-block: 5px !important;
+}
+
+.expressive-code .frame.theme-starlight pre {
+	background: var(--codeblock-bg) !important;
+	color: var(--codeblock-fg) !important;
+	border-radius: 0 0 4.2px 4.2px !important;
+}
+
+.expressive-code .frame.theme-starlight pre code {
+	color: var(--codeblock-code-fg) !important;
+	line-height: 24.5px !important;
+	padding-block: 12px !important;
+	padding-inline: 11px !important;
+}
+
+.expressive-code .frame.theme-starlight .ec-line .code {
+	padding-inline: 5px !important;
+}
+
+/* A reader may show light and dark fences at once. Select each token palette
+   from the frame scheme rather than the reader's single global theme. */
+.expressive-code .frame.theme-starlight.scheme-dark .ec-line :where(span[style^="--"]:not([class])) {
+	color: var(--1, inherit);
+	background-color: var(--1bg, transparent);
+	font-style: var(--1fs, inherit);
+	font-weight: var(--1fw, inherit);
+	text-decoration: var(--1td, inherit);
+}
+
+.expressive-code .frame.theme-starlight.scheme-light .ec-line :where(span[style^="--"]:not([class])) {
+	color: var(--0, inherit);
+	background-color: var(--0bg, transparent);
+	font-style: var(--0fs, inherit);
+	font-weight: var(--0fw, inherit);
+	text-decoration: var(--0td, inherit);
+}
+
+.expressive-code .frame.theme-starlight .copy-btn {
+	--code-control-bg: var(--codeblock-bg);
+	--code-control-border: var(--codeblock-border);
+	--code-control-color: var(--codeblock-fg);
+	opacity: 1 !important;
+}
+
+.expressive-code .frame.theme-starlight .copy {
+	top: 7px !important;
+	right: 8px !important;
+}
+
+.expressive-code .frame.theme-starlight.is-terminal:not(.has-title) .title {
+	background: transparent !important;
+	border: 0 !important;
+	padding-block: 0 !important;
+}
+
+.expressive-code .frame.theme-starlight.is-terminal .copy-btn {
+	display: none !important;
+}
+
+.expressive-code .frame.theme-starlight.is-terminal .header::before {
+	display: block;
+	background-color: var(--codeblock-dot) !important;
+	opacity: 1;
+}
+
+.expressive-code .frame.theme-starlight.scheme-dark {
+	--codeblock-bg: #262536;
+	--codeblock-head-bg: #17171f;
+	--codeblock-fg: #c1c1cb;
+	--codeblock-code-fg: #d6deeb;
+	--codeblock-border: #464556;
+	--codeblock-tab-bg: #17171f;
+	--codeblock-tab-accent: #c7c1f4;
+	--codeblock-dot: #333242;
+}
+
+.expressive-code .frame.theme-starlight.scheme-light {
+	--codeblock-bg: #f6f6fa;
+	--codeblock-head-bg: #edecf5;
+	--codeblock-fg: #383647;
+	--codeblock-code-fg: #403f53;
+	--codeblock-border: #b9b8c6;
+	--codeblock-tab-bg: #f6f6fa;
+	--codeblock-tab-accent: #7048d9;
+	--codeblock-dot: #d0cfd9;
+}
+
+/* `none` suppresses frame chrome; the selected theme still colors the code surface. */
+.expressive-code .frame.is-none {
+	border: 0 !important;
+	border-radius: 0;
+	background: transparent;
+	overflow: visible;
+}
+
+.expressive-code .frame.is-none > .header {
+	display: none !important;
+}
+
+.expressive-code .frame.is-none pre {
+	border: 0 !important;
+	border-radius: 0;
+}
+
+.expressive-code .frame.is-none.theme-starlight {
+	background: var(--codeblock-bg) !important;
+}
+
+.expressive-code .frame.theme-starlight.is-macos .header::before {
+	filter: grayscale(1);
+	opacity: 0.7;
+}
+
+/* !important boundary: Expressive Code owns generated copy-button offsets; Shirone owns control alignment within its frame. */
+.expressive-code .copy {
+	top: var(--code-action-top) !important;
+	right: var(--m3e-space-3) !important;
+	z-index: 20;
+}
+
+.expressive-code .copy-btn {
+	box-sizing: border-box;
+	position: absolute;
+	top: var(--code-action-top);
+	right: var(--m3e-space-3);
+	z-index: 20;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--m3e-space-8);
+	height: var(--m3e-space-8);
+	margin: 0;
+	padding: 0;
+	border: 1px solid var(--code-control-border);
+	border-radius: var(--shape-corner-s);
+	appearance: none;
+	color: var(--code-control-color);
+	background: var(--code-control-bg);
+	box-shadow: var(--m3e-elevation-1);
+	cursor: pointer;
+	opacity: 0;
+	transition:
+		opacity var(--m3e-duration-short) var(--m3e-easing-standard),
+		background-color var(--m3e-duration-short) var(--m3e-easing-standard),
+		transform var(--m3e-duration-short) var(--m3e-easing-standard);
+}
+
+.expressive-code .copy-btn:hover {
+	background: var(--code-control-bg-hover);
+}
+
+.expressive-code .copy-btn:active {
+	transform: scale(0.9);
+}
+
+.expressive-code .copy-btn:focus-visible {
+	outline: 2px solid var(--primary);
+	outline-offset: 2px;
+}
+
+.expressive-code .frame:hover .copy-btn,
+.expressive-code .copy-btn:focus-visible {
+	opacity: 1;
+}
+
+.expressive-code .copy-btn-icon {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	width: 1rem;
+	height: 1rem;
+	pointer-events: none;
+}
+
+.expressive-code .copy-btn .copy-icon,
+.expressive-code .copy-btn .success-icon {
+	fill: currentColor;
+	transition: opacity var(--m3e-duration-short) var(--m3e-easing-standard);
+}
+
+.expressive-code .copy-btn .copy-icon {
+	opacity: 1;
+}
+
+.expressive-code .copy-btn .success-icon {
+	opacity: 0;
+}
+
+.expressive-code .copy-btn.success .copy-icon {
+	opacity: 0;
+}
+
+.expressive-code .copy-btn.success .success-icon {
+	opacity: 1;
+}
+
+.expressive-code .copy-btn.success {
+	border-color: var(--secondary);
+	color: var(--on-secondary-container);
+	background: var(--secondary-container);
+}
+
+.expressive-code.auto-collapsible .frame {
+	position: relative;
+}
+
+.expressive-code.auto-collapsible .collapse-toggle-btn {
+	box-sizing: border-box;
+	position: absolute;
+	top: var(--code-action-top);
+	right: calc(var(--m3e-space-8) + var(--m3e-space-6));
+	z-index: 20;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--m3e-space-8);
+	height: var(--m3e-space-8);
+	margin: 0;
+	padding: 0;
+	border: 1px solid var(--code-control-border);
+	border-radius: var(--shape-corner-s);
+	appearance: none;
+	color: var(--code-control-color);
+	background: var(--code-control-bg);
+	box-shadow: var(--m3e-elevation-1);
+	cursor: pointer;
+	opacity: 0;
+	transition:
+		opacity var(--m3e-duration-short) var(--m3e-easing-standard),
+		background-color var(--m3e-duration-short) var(--m3e-easing-standard),
+		transform var(--m3e-duration-short) var(--m3e-easing-standard);
+}
+
+.expressive-code.auto-collapsible .frame:hover .collapse-toggle-btn,
+.expressive-code.auto-collapsible .collapse-toggle-btn:focus-visible {
+	opacity: 1;
+}
+
+.expressive-code.auto-collapsible .collapse-toggle-btn:hover {
+	background: var(--code-control-bg-hover);
+}
+
+.expressive-code.auto-collapsible .collapse-toggle-btn:active {
+	transform: scale(0.9);
+}
+
+.expressive-code.auto-collapsible .collapse-toggle-btn:focus-visible {
+	outline: 2px solid var(--primary);
+	outline-offset: 2px;
+}
+
+.expressive-code.auto-collapsible .collapse-toggle-btn svg {
+	width: 1rem;
+	height: 1rem;
+	pointer-events: none;
+	transition: transform var(--m3e-duration-medium) var(--m3e-easing-standard);
+}
+
+.expressive-code.auto-collapsible.collapsed .collapse-toggle-btn svg {
+	transform: rotate(180deg);
+}
+
+.expressive-code.auto-collapsible .frame pre {
+	position: relative;
+	transition: max-height var(--m3e-duration-medium) var(--m3e-easing-standard);
+}
+
+.expressive-code.auto-collapsible.collapsed .frame pre {
+	max-height: var(--code-collapse-preview-height);
+	overflow: hidden;
+}
+
+.expressive-code.auto-collapsible.collapsed .frame pre::after {
+	content: "";
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	height: 5.5rem;
+	background: linear-gradient(
+		to bottom,
+		transparent 0%,
+		color-mix(in srgb, var(--codeblock-bg) 35%, transparent) 35%,
+		color-mix(in srgb, var(--codeblock-bg) 85%, transparent) 75%,
+		var(--codeblock-bg) 100%
+	);
+	pointer-events: none;
+}
+
+@media (width < 768px) {
+	.expressive-code .frame {
+		--code-action-top: var(--m3e-space-2);
+	}
+
+	.expressive-code .frame.is-terminal,
+	.expressive-code .frame.has-title {
+		--code-action-top: calc(var(--button-spacing, 0px) + var(--m3e-space-1));
+	}
+
+	.expressive-code .copy-btn {
+		right: var(--m3e-space-2);
+	}
+
+	.expressive-code.auto-collapsible .collapse-toggle-btn {
+		right: calc(var(--m3e-space-8) + var(--m3e-space-4));
+	}
+
+	/* !important boundary: Expressive Code owns the generated language label; Shirone hides it in its narrow frame layout. */
+	.expressive-code [data-language]::before {
+		display: none !important;
+	}
+}

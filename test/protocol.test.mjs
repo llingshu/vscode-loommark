@@ -24,3 +24,12 @@ test('accepts an open-comment event only with a non-empty thread ID', () => {
   assert.equal(isWebviewMessage({ type: 'commentOpen', threadId: ' ' }), false);
   assert.equal(isWebviewMessage({ type: 'commentOpen', threadId: '' }), false);
 });
+
+test('accepts only valid sidebar selection requests', () => {
+  assert.equal(isWebviewMessage({ type: 'sidebarSelectionRequest', requestId: 1 }), true);
+  assert.equal(isWebviewMessage({ type: 'sidebarSelectionRequest', requestId: 0 }), false);
+  assert.equal(isWebviewMessage({ type: 'sidebarSelectionRequest', requestId: '1' }), false);
+  assert.equal(isWebviewMessage({ type: 'openDiscussionView' }), true);
+  assert.equal(isWebviewMessage({ type: 'openOutlineView' }), true);
+  assert.equal(isWebviewMessage({ type: 'openDiscussionComposer' }), true);
+});

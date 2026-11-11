@@ -1,0 +1,353 @@
+/* ============================================================
+   Shirone design tokens — ported from Shirone src/styles/variables.styl
+   (Material 3 Expressive token layer, oklch fallback palette driven by --hue).
+   Light values live on :root; dark values re-declare under :root.dark and any
+   .dark ancestor so the theme also works inside a scoped demo panel.
+   ============================================================ */
+
+:root,
+.shirone-theme-scope {
+  --hue: 315;
+  --radius-large: 1rem;
+  --content-delay: 150ms;
+
+  --font-body-fallback: ui-sans-serif, system-ui, sans-serif;
+  --font-cjk-fallback: "Yozai Medium", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --m3e-font-mono-fallback: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --m3e-font-sans: "Outfit", var(--font-body-fallback), var(--font-cjk-fallback), "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+  --m3e-font-mono-family: "JetBrains Mono Variable", var(--m3e-font-mono-fallback);
+}
+
+/* ---- component-level derived tokens (define() block 1) ---- */
+:root,
+.shirone-theme-scope {
+  --btn-content: var(--on-surface-variant);
+  --btn-regular-bg: var(--surface-container-low);
+  --btn-regular-bg-hover: var(--surface-container);
+  --btn-regular-bg-active: var(--surface-container-high);
+  --btn-plain-bg-hover: var(--surface-container-low);
+  --btn-plain-bg-active: var(--surface-container);
+  --float-control-bg: var(--surface-container-high);
+  --float-control-bg-hover: color-mix(in oklab, var(--on-surface) 8%, var(--surface-container-high));
+  --float-control-bg-active: color-mix(in oklab, var(--on-surface) 12%, var(--surface-container-high));
+  --enter-btn-bg: var(--btn-regular-bg);
+  --enter-btn-bg-hover: var(--btn-regular-bg-hover);
+  --enter-btn-bg-active: var(--btn-regular-bg-active);
+  --deep-text: var(--on-primary);
+  --title-active: var(--primary);
+  --line-divider: var(--outline-variant);
+  --line-color: var(--outline);
+  --meta-divider: var(--on-surface-variant);
+  --inline-code-bg: var(--surface-container-low);
+  --inline-code-color: var(--on-surface-variant);
+  --selection-bg: var(--primary-container);
+  --codeblock-selection: var(--primary-container);
+  --codeblock-bg: var(--mc-surface-container-low, oklch(0.97 0.005 var(--hue)));
+  --codeblock-topbar-bg: var(--mc-surface-container, oklch(0.94 0.01 var(--hue)));
+  --license-block-bg: rgba(0, 0, 0, 0.03);
+  --link-underline: var(--primary-container);
+  --link-hover: var(--primary);
+  --link-active: var(--primary);
+  --scrollbar-bg-light: rgba(0, 0, 0, 0.4);
+  --scrollbar-bg-hover-light: rgba(0, 0, 0, 0.5);
+  --scrollbar-bg-active-light: rgba(0, 0, 0, 0.6);
+  --scrollbar-bg: var(--scrollbar-bg-light);
+  --scrollbar-bg-hover: var(--scrollbar-bg-hover-light);
+  --scrollbar-bg-active: var(--scrollbar-bg-active-light);
+  --color-selection-bar: linear-gradient(to right, oklch(0.80 0.10 0), oklch(0.80 0.10 30), oklch(0.80 0.10 60), oklch(0.80 0.10 90), oklch(0.80 0.10 120), oklch(0.80 0.10 150), oklch(0.80 0.10 180), oklch(0.80 0.10 210), oklch(0.80 0.10 240), oklch(0.80 0.10 270), oklch(0.80 0.10 300), oklch(0.80 0.10 330), oklch(0.80 0.10 360));
+  --display-light-icon: 1;
+  --display-dark-icon: 0;
+  --toc-width: calc((100vw - var(--page-width, 75rem)) / 2 - 1rem);
+  --sidebar-width: 17.5rem;
+}
+
+/* 提示块是语义色（tip/note/warning…各有固定色相），不跟随种子色 */
+:root,
+.shirone-theme-scope {
+  --admonitions-color-tip: oklch(0.45 0.14 180);
+  --admonitions-color-note: oklch(0.45 0.14 250);
+  --admonitions-color-important: oklch(0.45 0.14 310);
+  --admonitions-color-warning: oklch(0.48 0.14 60);
+  --admonitions-color-caution: oklch(0.45 0.2 25);
+}
+
+/* ---- Material 3 role tokens (define() block 2, light) ---- */
+:root,
+.shirone-theme-scope {
+  --primary: var(--mc-primary, oklch(0.42 0.16 var(--hue)));
+  --on-primary: var(--mc-on-primary, oklch(0.99 0.02 var(--hue)));
+  --primary-container: var(--mc-primary-container, oklch(0.90 0.06 var(--hue)));
+  --on-primary-container: var(--mc-on-primary-container, oklch(0.24 0.09 var(--hue)));
+  --inverse-primary: var(--mc-inverse-primary, oklch(0.90 0.13 var(--hue)));
+  --secondary: var(--mc-secondary, oklch(0.52 0.13 calc(var(--hue) + 65)));
+  --on-secondary: var(--mc-on-secondary, oklch(0.99 0.02 var(--hue)));
+  --secondary-container: var(--mc-secondary-container, oklch(0.90 0.05 calc(var(--hue) + 65)));
+  --on-secondary-container: var(--mc-on-secondary-container, oklch(0.26 0.08 calc(var(--hue) + 65)));
+  --tertiary: var(--mc-tertiary, oklch(0.50 0.12 calc(var(--hue) - 100)));
+  --on-tertiary: var(--mc-on-tertiary, oklch(0.99 0.02 var(--hue)));
+  --tertiary-container: var(--mc-tertiary-container, oklch(0.90 0.05 calc(var(--hue) - 100)));
+  --on-tertiary-container: var(--mc-on-tertiary-container, oklch(0.26 0.08 calc(var(--hue) - 100)));
+  --primary-fixed: var(--mc-primary-fixed, oklch(0.90 0.06 var(--hue)));
+  --on-primary-fixed: var(--mc-on-primary-fixed, oklch(0.24 0.09 var(--hue)));
+  --surface: var(--mc-surface, oklch(0.96 0.012 var(--hue)));
+  --surface-dim: var(--mc-surface-dim, oklch(0.93 0.014 var(--hue)));
+  --surface-bright: var(--mc-surface-bright, oklch(0.98 0.008 var(--hue)));
+  --surface-container-lowest: var(--mc-surface-container-lowest, oklch(0.985 0.006 var(--hue)));
+  --surface-container-low: var(--mc-surface-container-low, oklch(0.965 0.01 var(--hue)));
+  --surface-container: var(--mc-surface-container, oklch(0.94 0.015 var(--hue)));
+  --surface-container-high: var(--mc-surface-container-high, oklch(0.92 0.02 var(--hue)));
+  --surface-container-highest: var(--mc-surface-container-highest, oklch(0.90 0.025 var(--hue)));
+  --surface-tint: var(--mc-surface-tint, var(--primary));
+  --on-surface: var(--mc-on-surface, oklch(0.16 0.02 var(--hue)));
+  --on-surface-variant: var(--mc-on-surface-variant, oklch(0.34 0.03 var(--hue)));
+  --outline: var(--mc-outline, oklch(0.45 0.03 var(--hue)));
+  --outline-variant: var(--mc-outline-variant, oklch(0.76 0.02 var(--hue)));
+  --surface-variant: var(--mc-surface-variant, oklch(0.90 0.02 var(--hue)));
+  --inverse-surface: var(--mc-inverse-surface, oklch(0.16 0.02 var(--hue)));
+  --inverse-on-surface: var(--mc-inverse-on-surface, oklch(0.96 0.012 var(--hue)));
+  --error: var(--mc-error, oklch(0.57 0.21 27));
+  --on-error: var(--mc-on-error, oklch(0.99 0.01 27));
+  --error-container: var(--mc-error-container, oklch(0.93 0.06 27));
+  --on-error-container: var(--mc-on-error-container, oklch(0.36 0.12 27));
+}
+
+/* ---- dark values (every key that has a second value) ---- */
+:root.dark,
+.dark,
+.shirone-theme-scope.dark {
+  --btn-plain-bg-hover: var(--surface-container);
+  --btn-plain-bg-active: var(--surface-container-high);
+  --license-block-bg: var(--codeblock-bg);
+  --scrollbar-bg: rgba(255, 255, 255, 0.4);
+  --scrollbar-bg-hover: rgba(255, 255, 255, 0.5);
+  --scrollbar-bg-active: rgba(255, 255, 255, 0.6);
+  --color-selection-bar: linear-gradient(to right, oklch(0.70 0.10 0), oklch(0.70 0.10 30), oklch(0.70 0.10 60), oklch(0.70 0.10 90), oklch(0.70 0.10 120), oklch(0.70 0.10 150), oklch(0.70 0.10 180), oklch(0.70 0.10 210), oklch(0.70 0.10 240), oklch(0.70 0.10 270), oklch(0.70 0.10 300), oklch(0.70 0.10 330), oklch(0.70 0.10 360));
+  --display-light-icon: 0;
+  --display-dark-icon: 1;
+
+  --admonitions-color-tip: oklch(0.75 0.14 180);
+  --admonitions-color-note: oklch(0.75 0.14 250);
+  --admonitions-color-important: oklch(0.75 0.14 310);
+  --admonitions-color-warning: oklch(0.75 0.14 60);
+  --admonitions-color-caution: oklch(0.65 0.2 25);
+
+  --primary: var(--mc-primary, oklch(0.80 0.14 var(--hue)));
+  --on-primary: var(--mc-on-primary, oklch(0.20 0.04 var(--hue)));
+  --primary-container: var(--mc-primary-container, oklch(0.36 0.10 var(--hue)));
+  --on-primary-container: var(--mc-on-primary-container, oklch(0.90 0.05 var(--hue)));
+  --inverse-primary: var(--mc-inverse-primary, oklch(0.42 0.16 var(--hue)));
+  --secondary: var(--mc-secondary, oklch(0.82 0.11 calc(var(--hue) + 65)));
+  --on-secondary: var(--mc-on-secondary, oklch(0.20 0.04 calc(var(--hue) + 65)));
+  --secondary-container: var(--mc-secondary-container, oklch(0.37 0.08 calc(var(--hue) + 65)));
+  --on-secondary-container: var(--mc-on-secondary-container, oklch(0.91 0.05 calc(var(--hue) + 65)));
+  --tertiary: var(--mc-tertiary, oklch(0.82 0.10 calc(var(--hue) - 100)));
+  --on-tertiary: var(--mc-on-tertiary, oklch(0.20 0.04 calc(var(--hue) - 100)));
+  --tertiary-container: var(--mc-tertiary-container, oklch(0.37 0.08 calc(var(--hue) - 100)));
+  --on-tertiary-container: var(--mc-on-tertiary-container, oklch(0.91 0.05 calc(var(--hue) - 100)));
+  --surface: var(--mc-surface, oklch(0.15 0.013 var(--hue)));
+  --surface-dim: var(--mc-surface-dim, oklch(0.12 0.011 var(--hue)));
+  --surface-bright: var(--mc-surface-bright, oklch(0.20 0.015 var(--hue)));
+  --surface-container-lowest: var(--mc-surface-container-lowest, oklch(0.12 0.011 var(--hue)));
+  --surface-container-low: var(--mc-surface-container-low, oklch(0.19 0.014 var(--hue)));
+  --surface-container: var(--mc-surface-container, oklch(0.23 0.016 var(--hue)));
+  --surface-container-high: var(--mc-surface-container-high, oklch(0.28 0.018 var(--hue)));
+  --surface-container-highest: var(--mc-surface-container-highest, oklch(0.33 0.02 var(--hue)));
+  --on-surface: var(--mc-on-surface, oklch(0.92 0.015 var(--hue)));
+  --on-surface-variant: var(--mc-on-surface-variant, oklch(0.76 0.03 var(--hue)));
+  --outline: var(--mc-outline, oklch(0.62 0.03 var(--hue)));
+  --outline-variant: var(--mc-outline-variant, oklch(0.42 0.02 var(--hue)));
+  --surface-variant: var(--mc-surface-variant, oklch(0.32 0.02 var(--hue)));
+  --inverse-surface: var(--mc-inverse-surface, oklch(0.92 0.015 var(--hue)));
+  --inverse-on-surface: var(--mc-inverse-on-surface, oklch(0.16 0.02 var(--hue)));
+  --error: var(--mc-error, oklch(0.82 0.15 27));
+  --on-error: var(--mc-on-error, oklch(0.28 0.11 27));
+  --error-container: var(--mc-error-container, oklch(0.45 0.15 27));
+  --on-error-container: var(--mc-on-error-container, oklch(0.95 0.05 27));
+
+  --inline-code-bg: var(--surface-container-high);
+  --codeblock-bg: var(--surface-dim);
+  --codeblock-topbar-bg: var(--surface-container-low);
+}
+
+/* ---- M3 shape scale and surface mapping ---- */
+:root,
+.shirone-theme-scope {
+  --shape-corner-xs: 4px;
+  --shape-corner-s: 8px;
+  --shape-corner-m: 12px;
+  --shape-corner-l: 16px;
+  --shape-corner-xl: 28px;
+  --shape-corner-full: 999px;
+  --radius-large: var(--shape-corner-l);
+  --page-bg: var(--surface-container-low);
+  --card-bg: var(--surface-container-lowest);
+  --float-panel-bg: var(--surface-container);
+}
+
+:root.dark,
+.dark,
+.shirone-theme-scope.dark {
+  --page-bg: var(--surface);
+  --card-bg: var(--surface-container-high);
+  --float-panel-bg: var(--surface-container);
+}
+
+/* ---- M3E responsive / spacing / density tokens ---- */
+:root,
+.shirone-theme-scope {
+  --m3e-bp-sm: 640px;
+  --m3e-bp-md: 768px;
+  --m3e-bp-lg: 1024px;
+  --m3e-bp-xl: 1280px;
+  --m3e-bp-2xl: 1536px;
+
+  --m3e-space-1: 4px;
+  --m3e-space-2: 8px;
+  --m3e-space-3: 12px;
+  --m3e-space-4: 16px;
+  --m3e-space-5: 20px;
+  --m3e-space-6: 24px;
+  --m3e-space-8: 32px;
+  --m3e-space-10: 40px;
+
+  --m3e-space-compact: var(--m3e-space-2);
+  --m3e-space-control: var(--m3e-space-3);
+  --m3e-space-section: var(--m3e-space-6);
+  --m3e-space-content: var(--m3e-space-8);
+  --m3e-space-page: var(--m3e-space-10);
+
+  --m3e-density: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root,
+.shirone-theme-scope { --m3e-density: -1; }
+}
+
+/* ---- M3E motion / elevation / type scale tokens ---- */
+:root,
+.shirone-theme-scope {
+  --m3e-duration-short: 150ms;
+  --m3e-duration-medium: 250ms;
+  --m3e-duration-long: 400ms;
+  --m3e-duration-ambient-short: 7s;
+  --m3e-duration-ambient-medium: 10s;
+  --m3e-duration-ambient-long: 13s;
+  --m3e-duration-ambient-extra-long: 18s;
+
+  --m3e-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --m3e-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --m3e-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --m3e-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+
+  --m3e-elevation-0: none;
+  --m3e-elevation-1: 0 1px 2px color-mix(in srgb, var(--mc-shadow, #000) 6%, transparent);
+  --m3e-elevation-2: 0 1px 2px color-mix(in srgb, var(--mc-shadow, #000) 8%, transparent), 0 2px 6px 1px color-mix(in srgb, var(--mc-shadow, #000) 6%, transparent);
+  --m3e-elevation-3: 0 2px 4px color-mix(in srgb, var(--mc-shadow, #000) 10%, transparent), 0 4px 12px 2px color-mix(in srgb, var(--mc-shadow, #000) 8%, transparent);
+  --m3e-elevation-4: 0 4px 8px color-mix(in srgb, var(--mc-shadow, #000) 12%, transparent), 0 8px 20px 4px color-mix(in srgb, var(--mc-shadow, #000) 10%, transparent);
+  --m3e-elevation-5: 0 6px 12px color-mix(in srgb, var(--mc-shadow, #000) 14%, transparent), 0 12px 28px 6px color-mix(in srgb, var(--mc-shadow, #000) 12%, transparent);
+
+  --m3e-type-display-large: 400 3.5rem/1.12 var(--m3e-font-sans);
+  --m3e-type-display-medium: 400 2.8125rem/1.16 var(--m3e-font-sans);
+  --m3e-type-display-small: 400 2.25rem/1.22 var(--m3e-font-sans);
+  --m3e-type-headline-large: 400 2rem/1.25 var(--m3e-font-sans);
+  --m3e-type-headline-medium: 400 1.75rem/2.25rem var(--m3e-font-sans);
+  --m3e-type-headline-small: 400 1.5rem/2rem var(--m3e-font-sans);
+  --m3e-type-title-large: 400 1.375rem/1.75rem var(--m3e-font-sans);
+  --m3e-type-title-medium: 500 1rem/1.5rem var(--m3e-font-sans);
+  --m3e-type-title-small: 500 0.875rem/1.25rem var(--m3e-font-sans);
+  --m3e-type-body-large: 400 1rem/1.5rem var(--m3e-font-sans);
+  --m3e-type-body-medium: 400 0.875rem/1.25rem var(--m3e-font-sans);
+  --m3e-type-body-small: 400 0.75rem/1rem var(--m3e-font-sans);
+  --m3e-type-label-large: 500 0.875rem/1.25rem var(--m3e-font-sans);
+  --m3e-type-label-small: 500 0.6875rem/1rem var(--m3e-font-sans);
+  --m3e-type-label-medium: 500 0.75rem/1rem var(--m3e-font-sans);
+  --m3e-type-code: 400 0.875rem/1.25rem var(--m3e-font-mono-family);
+
+  --m3e-type-display-lg: var(--m3e-type-display-large);
+  --m3e-type-display-md: var(--m3e-type-display-medium);
+  --m3e-type-display-sm: var(--m3e-type-display-small);
+  --m3e-type-headline-lg: var(--m3e-type-headline-large);
+  --m3e-type-headline-md: var(--m3e-type-headline-medium);
+  --m3e-type-headline-sm: var(--m3e-type-headline-small);
+  --m3e-type-title-lg: var(--m3e-type-title-large);
+  --m3e-type-title-md: var(--m3e-type-title-medium);
+  --m3e-type-title-sm: var(--m3e-type-title-small);
+  --m3e-type-body-lg: var(--m3e-type-body-large);
+  --m3e-type-body-md: var(--m3e-type-body-medium);
+  --m3e-type-body-sm: var(--m3e-type-body-small);
+  --m3e-type-label-lg: var(--m3e-type-label-large);
+  --m3e-type-label-md: var(--m3e-type-label-medium);
+  --m3e-type-label-sm: var(--m3e-type-label-small);
+}
+
+/* ---- code font role: code must never inherit the body family ---- */
+pre,
+code,
+kbd,
+samp,
+.expressive-code,
+.expressive-code *,
+.mermaid code {
+  font-family: var(--m3e-font-mono-family);
+}
+
+/* ---- M3 state layer utility (Shirone main.css components layer) ---- */
+.m3-state-layer {
+  position: relative;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+  transition-property: background-color, color, border-color, box-shadow, opacity, transform;
+  transition-duration: var(--m3e-duration-short);
+  transition-timing-function: var(--m3e-easing-standard);
+}
+.m3-state-layer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in oklab, var(--m3e-state-color, var(--on-surface)) var(--m3e-state-hover-alpha, 8%), transparent);
+  opacity: 0;
+  transition: opacity var(--m3e-duration-short) var(--m3e-easing-standard);
+  pointer-events: none;
+}
+.m3-state-layer:hover::before { opacity: 1; }
+.m3-state-layer:focus-within::before {
+  opacity: 1;
+  background: color-mix(in oklab, var(--m3e-state-color, var(--on-surface)) var(--m3e-state-focus-alpha, 10%), transparent);
+}
+.m3-state-layer:focus-visible::before {
+  opacity: 1;
+  background: color-mix(in oklab, var(--m3e-state-color, var(--on-surface)) var(--m3e-state-focus-alpha, 10%), transparent);
+}
+.m3-state-layer:active::before {
+  opacity: 1;
+  background: color-mix(in oklab, var(--m3e-state-color, var(--on-surface)) var(--m3e-state-pressed-alpha, 12%), transparent);
+}
+.m3-state-layer:focus-visible {
+  outline: 2px solid var(--m3e-focus-outline, var(--primary));
+  outline-offset: 2px;
+}
+.m3-state-layer[disabled] {
+  pointer-events: none;
+  opacity: 0.38;
+}
+
+/* ---- shared globals that the markdown components rely on ---- */
+::selection {
+  background-color: var(--selection-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shirone-theme-scope *,
+  .shirone-theme-scope *::before,
+  .shirone-theme-scope *::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

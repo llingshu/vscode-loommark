@@ -1,0 +1,32 @@
+/* ============================================================
+   Shirone theme entry — import order matters:
+   tokens → base typography → components (copied verbatim from the
+   Shirone theme) → LoomMark-native additions.
+   ============================================================ */
+@import "./tokens.css";
+@import "./markdown-base.css";
+@import "./disclosures.css";
+@import "./admonitions.css";
+@import "./expressive-code.css";
+@import "./marker.css";
+@import "./spoiler.css";
+@import "./steps.css";
+@import "./collapse-panels.css";
+@import "./option-groups.css";
+@import "./fields.css";
+@import "./trees.css";
+@import "./content-annotations.css";
+@import "./abbreviations.css";
+@import "./image-grids.css";
+@import "./image-presentations.css";
+@import "./github-card.css";
+@import "./math.css";
+@import "./audio-reader.css";
+@import "./youtube.css";
+@import "./bilibili.css";
+@import "./acfun.css";
+@import "./artplayer.css";
+@import "./mermaid.css";
+@import "./markdown-extend.css";
+@import "./annotation.css";
+@import "./viewer.css";

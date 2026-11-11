@@ -220,12 +220,12 @@ editor for an individual document, or disable `loommark.openByDefault`.
 | Setting | Default | Description |
 | --- | --- | --- |
 | `loommark.openByDefault` | `true` | Associate `*.md` and `*.markdown` with LoomMark at user scope. |
-| `loommark.theme` | `vscode` | Select `vscode`, `crepe`, `frame`, or `nord`. |
+| `loommark.theme` | `shirone-m3` | Select the LoomMark or Shirone M3 presentation. Existing `vscode`, `crepe`, `frame`, and `nord` values remain readable for settings compatibility. |
 | `loommark.table` | `rich` | Edit table cells in place (`rich`) or expand to Markdown source on cursor entry (`source`). |
-| `loommark.tableStyle` | `grid` | Render tables as a bordered `grid` or a booktabs-style three-line `ruled` table. |
-| `loommark.orderedListStyle` | `cycle` | Cycle arabic/letters/roman numbering (`cycle`), or show the source marker (`source`) or hierarchical `decimal` numbering. |
+| `loommark.tableStyle` | `ruled` | Render tables as a bordered `grid` or a booktabs-style three-line `ruled` table. |
+| `loommark.orderedListStyle` | `decimal` | Cycle arabic/letters/roman numbering (`cycle`), or show the source marker (`source`) or hierarchical `decimal` numbering. |
 | `loommark.listGuides` | `true` | Show connector lines between nested list items and their continuation content. |
-| `loommark.cardMode` | `card` | Heading section visualization: `off`, `tint`, `accent`, or `card`. Also cycled from the editor title bar. |
+| `loommark.cardMode` | `off` | Heading section visualization: `off`, `tint`, `accent`, or `card`. Also cycled from the editor title bar. |
 | `loommark.cardBackgroundColors` | six-hue palette | Colors to cycle per heading level for the Card background fill. Empty draws no background. |
 | `loommark.cardBorderColors` | six-hue palette | Colors to cycle per heading level for Card/accent borders and rails. Empty draws no border. |
 | `loommark.cardBackgroundStrength` | `0.06` | Amount of heading accent mixed into the translucent Card surface. |
@@ -243,7 +243,7 @@ editor for an individual document, or disable `loommark.openByDefault`.
 | `loommark.background.blur` | `14` | Background blur radius in pixels. |
 | `loommark.background.saturation` | `0.7` | Background color saturation multiplier. |
 | `loommark.background.overlay` | `0.42` | Editor-theme overlay opacity; higher values improve readability. |
-| `loommark.keyboardEditing` | `false` | Let the cursor enter rendered images, tables, and math with the keyboard. When off, they are edited on click. |
+| `loommark.keyboardEditing` | `true` | Let the cursor enter rendered images, tables, and math with the keyboard. When off, they are edited on click. |
 | `loommark.outline` | `both` | Show the outline in `both`, `editor`, `explorer`, or turn it `off`. |
 | `loommark.syncDelay` | `180` | Debounce duration in milliseconds before syncing local typing to VS Code. |
 
@@ -332,8 +332,8 @@ individual editor lines.
 ## Rendered Widgets
 
 Tables, images, and math render as widgets rather than plain decorated text. By default the text
-cursor skips over them and they are edited by clicking into them; enable `loommark.keyboardEditing`
-to let the cursor step in with the keyboard instead, for mouse-free editing.
+cursor can step into them with the keyboard for mouse-free editing; disable
+`loommark.keyboardEditing` to skip them and edit only on click.
 
 ## Tables
 
@@ -349,9 +349,9 @@ GFM tables render as real `<table>` elements. `loommark.table` controls how cell
 - `source` — the whole table expands to Markdown source when the cursor enters it, matching the
   edit style used for headings and emphasis.
 
-`loommark.tableStyle` switches the visual style between a bordered `grid` (default) and a
-booktabs-style three-line `ruled` table (heavy top/bottom rules, a header rule, light row
-separators, no vertical lines) — useful for reference tables like a CLI command list.
+`loommark.tableStyle` switches the visual style between a booktabs-style three-line `ruled` table
+(default; heavy top/bottom rules, a header rule, light row separators, no vertical lines) and a
+bordered `grid` — useful for reference tables like a CLI command list.
 
 ## Images
 
@@ -403,10 +403,10 @@ Shift+Enter at the end of a list item's own marker line indents the new line to 
 same reason — pressing it again from that new (now correctly indented) line just continues
 matching its indent, without adding another level.
 
-Nested ordered lists use `cycle` by default (arabic, then letters, then lowercase roman numerals
-per level — `1, a, i` — repeating every three levels). `loommark.orderedListStyle` can instead
-choose `source` to show the Markdown marker exactly as written, or `decimal`
-(`1, 2, 2.1, 2.2, 2.2.1`). Click a label to edit its source number.
+Nested ordered lists use hierarchical `decimal` numbering by default (`1, 2, 2.1, 2.2, 2.2.1`).
+`loommark.orderedListStyle` can instead choose `source` to show the Markdown marker exactly as
+written, or `cycle` (arabic, then letters, then lowercase roman numerals per level — `1, a, i` —
+repeating every three levels). Click a label to edit its source number.
 
 `loommark.listGuides` (default on) draws a connector line between a list item, its nested
 children, and any indented continuation content underneath it (a paragraph, blockquote, or code
@@ -427,19 +427,23 @@ tags.
 
 ## Comment threads
 
-Select text in the LoomMark editor and use **LoomMark: Add Comment**, or the + button in the
-right-hand comment sidebar. Each thread shows its target quote, Markdown messages and replies.
-Click a numbered badge in the document to open the same thread in a draggable floating card.
+Select text in the LoomMark editor and use **LoomMark: Add Comment**, or the + button in
+**LoomMark Discussions** in VS Code Explorer. Each thread shows its target quote, Markdown
+messages and replies. Click a numbered badge in the document to open that thread in Explorer.
+The outline and comment buttons open their respective views in VS Code Explorer.
 
-The sidebar and floating card offer number, color, delete, locate and resolve/reopen controls.
-Each message has edit, delete and reply actions. Replies are entered directly in the card;
-Ctrl/Cmd+Enter sends. Drag the floating header or focus it and use the arrow keys to move it;
-Escape closes the float. Use the bottom-right comment toggle to show or hide the sidebar.
-The All / Open / Resolved tabs filter the sidebar without changing the Markdown.
+The discussion view offers number, color, delete, locate and resolve/reopen controls. Each
+message has edit, delete and reply actions. Replies use a LoomMark editor; Ctrl/Cmd+Enter sends.
+The All / Open / Resolved tabs filter the view without changing the Markdown.
+
+**LoomMark Discussions** in Explorer uses the same thread cards and LoomMark reply editor.
+It follows the active LoomMark document. Select text in the document before using its + button
+or reattaching an orphaned thread. Its edits are checked against the current document revision
+and synchronized with the main editor.
 
 All source operations use LoomMark Core's public comment controller and the existing document
 synchronization. Comment changes participate in the editor's undo history. The Explorer Comments
-view remains available as a supplementary navigation and command view.
+tree view remains available for navigation and commands.
 
 Existing `<<<...>>>` / `>>>...>>>` annotations remain readable as legacy messages, and are never
 rewritten merely by opening a document. Orphaned threads show a missing-anchor state; select a

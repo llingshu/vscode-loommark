@@ -18,8 +18,51 @@ html,
 body {
   min-height: 100%;
   margin: 0;
+  padding: 0 !important;
   background: var(--vscode-editor-background);
   color: var(--vscode-editor-foreground);
+}
+
+/* Match the 5173 WYSIWYG canvas while keeping the VS Code Webview full height. */
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] > .loommark-editor-root > .cm-editor {
+  font-size: 12px;
+}
+
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] > .loommark-editor-root > .cm-editor .cm-scroller {
+  padding: 20px 48px 32px 12px;
+}
+
+/* Core centers an 860px editor. The native Explorer views no longer occupy
+   space inside the Webview, so its scroll container reaches the Webview edge. */
+#loommark-root.loommark-workspace > .loommark-editor-root {
+  width: 100%;
+  margin: 0;
+}
+
+#loommark-root.loommark-workspace.lmp-sidebar-open .loommark-outline {
+  right: 370px;
+}
+
+#loommark-root.loommark-workspace.lmp-sidebar-open > .loommark-outline-fab {
+  right: 386px;
+}
+
+#loommark-root > .loommark-editor-root > .cm-editor .cm-scroller {
+  scrollbar-width: thin;
+  scrollbar-color: var(--vscode-scrollbarSlider-background, color-mix(in srgb, var(--vscode-editor-foreground) 30%, transparent)) transparent;
+}
+
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] > .loommark-editor-root > .cm-editor .cm-content {
+  max-width: none;
+}
+
+body.vscode-dark[data-loommark-presentation-theme="shirone-m3"] {
+  background: var(--vscode-editor-background);
+}
+
+body.vscode-dark .loommark-workspace[data-loommark-presentation-theme="shirone-m3"] {
+  background: var(--surface-container-low);
+  color: var(--on-surface);
 }
 
 .loommark-connection-warning {

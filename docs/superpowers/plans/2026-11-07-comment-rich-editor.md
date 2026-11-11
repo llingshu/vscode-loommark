@@ -4,9 +4,11 @@
 
 Use a compact LoomMark Core editor for comment creation, replies, and message edits. Keep the existing comment controller as the source mutation path, make orphan reattachment instructions clear, and make the sidebar toggle visually communicate collapse/expand.
 
+The LoomMark / Shirone M3 presentation choice is shared with the main editor. The adapter reads Core's `defaultTheme` and `shironeMonochromeTheme` tokens; Core's `EditorConfiguration.theme` remains responsible for its existing editor palettes.
+
 ## Approach
 
-Mount `createLoomMarkEditor` in each visible composer, with the active LoomMark configuration, outline/background disabled, and a compact editor viewport. Read its source text when submitting and synchronize duplicate composers shown in the sidebar and floating card. The main document editor remains the authority for selecting a new anchor; an orphan thread's reattach control consumes that current selection.
+Mount `createLoomMarkEditor` in each visible composer with the active LoomMark configuration and a larger embedded editor viewport. Keep its outline, background and card image options aligned with the main editor. Read its source text when submitting and synchronize duplicate composers shown in the sidebar and floating card. The main document editor remains the authority for selecting a new anchor; an orphan thread's reattach control consumes that current selection.
 
 ## Tasks
 

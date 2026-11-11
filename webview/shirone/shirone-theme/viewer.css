@@ -1,0 +1,507 @@
+/* Browser-only Shirone viewer components. These rules are scoped to the
+   VS Code editor workspace and its preview widgets; the workbench shell,
+   React comment panels and diagnostic console are intentionally excluded. */
+
+.cm-loommark-shirone-wysiwyg {
+  display: flow-root;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  color: var(--on-surface);
+  background: transparent;
+  white-space: normal;
+}
+
+.cm-loommark-shirone-card-shell {
+  display: flow-root;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0 10px;
+  background: linear-gradient(var(--loommark-card-shell-color, #777), var(--loommark-card-shell-color, #777)) left top / 2px 100% no-repeat,
+    linear-gradient(var(--loommark-card-shell-color, #777), var(--loommark-card-shell-color, #777)) right top / 2px 100% no-repeat;
+  overflow: visible;
+}
+
+.cm-loommark-shirone-frame > .cm-loommark-shirone-card-shell {
+  padding-right: 12px;
+  padding-left: 12px;
+}
+
+.cm-loommark-shirone-wysiwyg-surface {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 10px 0;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--shape-corner-l);
+  color: var(--on-surface);
+  background: var(--surface-container-lowest);
+  box-shadow: var(--m3e-elevation-1);
+  white-space: normal;
+}
+
+.cm-loommark-shirone-wysiwyg-header {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--outline-variant);
+  background: var(--surface-container);
+}
+
+.cm-loommark-shirone-wysiwyg-badge {
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--shape-corner-s);
+  color: #fff;
+  background: var(--admonitions-color-note, var(--primary));
+  font: 700 9px/1.4 var(--m3e-font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cm-loommark-shirone-wysiwyg-caution .cm-loommark-shirone-wysiwyg-badge { background: var(--admonitions-color-caution, var(--error)); }
+.cm-loommark-shirone-wysiwyg-tip .cm-loommark-shirone-wysiwyg-badge { background: var(--admonitions-color-tip, var(--tertiary)); }
+.cm-loommark-shirone-wysiwyg-warning .cm-loommark-shirone-wysiwyg-badge { background: var(--admonitions-color-warning, var(--error)); }
+.cm-loommark-shirone-wysiwyg-important .cm-loommark-shirone-wysiwyg-badge { background: var(--admonitions-color-important, var(--secondary)); }
+
+.cm-loommark-shirone-wysiwyg-title,
+.cm-loommark-shirone-wysiwyg-select {
+  min-width: 80px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--shape-corner-s);
+  background: var(--surface-container-lowest);
+  color: var(--on-surface);
+  font: 500 11px/1.2 var(--m3e-font-sans);
+}
+
+.cm-loommark-shirone-wysiwyg-title { flex: 1 1 110px; }
+.cm-loommark-shirone-wysiwyg-select { min-width: 82px; }
+
+.cm-loommark-shirone-wysiwyg-title:focus,
+.cm-loommark-shirone-wysiwyg-select:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.cm-loommark-shirone-wysiwyg-action {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--shape-corner-full);
+  color: var(--on-secondary-container);
+  background: var(--secondary-container);
+  font: 600 11px/1.2 var(--m3e-font-sans);
+  cursor: pointer;
+}
+
+.cm-loommark-shirone-wysiwyg-action:hover {
+  background: color-mix(in oklab, var(--on-secondary-container) 8%, var(--secondary-container));
+}
+
+.cm-loommark-shirone-wysiwyg-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--on-surface-variant);
+  font: 10px/1 var(--m3e-font-mono-family);
+  white-space: nowrap;
+}
+
+.cm-loommark-shirone-wysiwyg-body {
+  min-height: 34px;
+  padding: 12px 14px;
+  color: var(--on-surface);
+  background: var(--surface-container-lowest);
+  font: 13px/1.65 var(--m3e-font-sans);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: 0;
+}
+
+.cm-loommark-shirone-wysiwyg-body-preview {
+  color: var(--on-surface);
+  background: transparent;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.cm-loommark-shirone-wysiwyg-body:focus {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
+.cm-loommark-shirone-wysiwyg-note .cm-loommark-shirone-wysiwyg-surface,
+.cm-loommark-shirone-wysiwyg-info .cm-loommark-shirone-wysiwyg-surface,
+.cm-loommark-shirone-wysiwyg-tip .cm-loommark-shirone-wysiwyg-surface,
+.cm-loommark-shirone-wysiwyg-important .cm-loommark-shirone-wysiwyg-surface,
+.cm-loommark-shirone-wysiwyg-warning .cm-loommark-shirone-wysiwyg-surface,
+.cm-loommark-shirone-wysiwyg-caution .cm-loommark-shirone-wysiwyg-surface,
+.cm-loommark-shirone-wysiwyg-details .cm-loommark-shirone-wysiwyg-surface {
+  border-left: 3px solid var(--primary);
+}
+
+/* In Shirone M3, the rendered Markdown is the card. Keep only an editing
+   toolbar that appears on hover or focus; never draw a second prose shell. */
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .cm-loommark-shirone-card-shell {
+  padding: 0;
+  background: none;
+}
+
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .cm-loommark-shirone-card-shell::before,
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .cm-loommark-shirone-card-shell::after {
+  display: none;
+}
+
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .cm-loommark-shirone-wysiwyg {
+  position: relative;
+  background: transparent;
+}
+
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .cm-loommark-shirone-wysiwyg-surface {
+  position: static;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: inherit;
+  background: transparent;
+}
+
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .cm-loommark-shirone-wysiwyg-header {
+  position: absolute;
+  z-index: 5;
+  top: 2px;
+  right: 2px;
+  min-height: 0;
+  max-width: min(100%, 520px);
+  padding: 4px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--shape-corner-m);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--mc-shadow, #000) 14%, transparent);
+  opacity: 0;
+  visibility: hidden;
+  background: var(--surface-container-lowest);
+  transition: opacity 120ms ease, visibility 120ms ease;
+}
+
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .cm-loommark-shirone-wysiwyg:hover > .cm-loommark-shirone-wysiwyg-surface > .cm-loommark-shirone-wysiwyg-header,
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .cm-loommark-shirone-wysiwyg:focus-within > .cm-loommark-shirone-wysiwyg-surface > .cm-loommark-shirone-wysiwyg-header {
+  opacity: 1;
+  visibility: visible;
+}
+
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .cm-loommark-shirone-wysiwyg-body-preview {
+  box-sizing: border-box;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  color: var(--on-surface);
+  font: 400 16px/1.55 var(--m3e-font-sans);
+  background: transparent;
+}
+
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .cm-loommark-shirone-wysiwyg-details .cm-loommark-shirone-wysiwyg-body-preview {
+  color: unset;
+}
+
+/* Mermaid's floating toolbar, dialog and image lightbox are created by the
+   browser interaction layer rather than by the Markdown renderer. */
+.mermaid-viewer__toolbar-row {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 2.5rem;
+}
+
+.mermaid-viewer__controls-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.mermaid-viewer__controls-icon svg { width: 1.25rem; height: 1.25rem; }
+
+.m3-toolbar {
+  --m3-toolbar-bg: var(--primary-container);
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  border-radius: var(--shape-corner-full);
+  background: var(--m3-toolbar-bg);
+  color: var(--on-primary-container);
+}
+
+.m3-toolbar--collapsed { padding: 4px; box-shadow: var(--m3e-elevation-1); cursor: pointer; }
+.m3-toolbar--expanded { gap: 0; padding: 4px; box-shadow: var(--m3e-elevation-2); }
+
+.m3-toolbar__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--shape-corner-full);
+  background: none;
+  color: var(--on-primary-container);
+  cursor: pointer;
+}
+
+.m3-toolbar__toggle:hover { background: color-mix(in oklab, var(--on-primary-container) 8%, transparent); }
+.m3-toolbar__toggle:focus-visible { outline: 2px solid var(--on-primary-container); outline-offset: -2px; }
+.m3-toolbar__toggle svg { width: 1.25rem; height: 1.25rem; }
+.m3-toolbar__content { display: flex; align-items: center; gap: 0; }
+.m3-toolbar__content[hidden] { display: none; }
+
+.m3-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--on-surface);
+  cursor: pointer;
+  flex-shrink: 0;
+  user-select: none;
+  border-radius: var(--shape-corner-full);
+}
+
+.m3-icon-button > svg { width: 1.25rem; height: 1.25rem; flex-shrink: 0; }
+.m3-icon-button--xsmall { width: 2rem; height: 2rem; }
+
+.m3-dialog {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  min-width: 17.5rem;
+  max-width: calc(100vw - 3rem);
+  margin: 0;
+  border: none;
+  border-radius: var(--shape-corner-xl);
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  box-shadow: var(--m3e-elevation-3);
+  padding: 1.5rem;
+}
+
+.m3-dialog:focus { outline: none; }
+.m3-dialog::backdrop { background: color-mix(in srgb, var(--mc-scrim, #000) 32%, transparent); }
+
+.m3-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-width: 0;
+  margin-bottom: 1rem;
+}
+
+.m3-dialog__title {
+  min-width: 0;
+  overflow: hidden;
+  margin: 0;
+  color: var(--on-surface);
+  font: var(--m3e-type-title-large);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m3-dialog__close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--shape-corner-full);
+  background: transparent;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.m3-dialog__content { min-width: 0; }
+
+.mermaid-viewer__dialog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--m3e-space-3);
+  box-sizing: border-box;
+  width: calc(100vw - (2 * var(--m3e-space-4)));
+  height: calc(100dvh - (2 * var(--m3e-space-4)));
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  padding: var(--m3e-space-4);
+}
+
+.mermaid-viewer__fullscreen-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--m3e-space-3);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.mermaid-viewer__fullscreen-viewport {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--shape-corner-l);
+  background: var(--surface-container-lowest);
+  outline: none;
+}
+
+.mermaid-viewer__fullscreen-viewport:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.mermaid-viewer__fullscreen-toolbar { display: flex; justify-content: center; width: 100%; min-width: 0; }
+.mermaid-viewer__fullscreen-shell .shirone-mermaid-transform { position: absolute; top: 50%; left: 50%; transform-origin: center center; }
+
+.m3-media-invalid {
+  margin: var(--m3e-space-6) 0;
+  padding: var(--m3e-space-4);
+  border: 1px dashed var(--outline-variant);
+  border-radius: var(--shape-corner-m);
+  color: var(--on-surface-variant);
+  background: var(--surface-container-low);
+  font: var(--m3e-type-body-medium);
+}
+
+.expressive-code .ec-line.tm-label-line .code { padding-block: 0.125rem; }
+.expressive-code .ec-line.tm-label-line .tm-label-badge {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 0.25rem;
+  background: var(--tmLineBgCol, var(--inline-code-bg));
+  color: var(--tmLabelCol, #fff);
+  font-weight: 600;
+}
+
+.expressive-code .ec-line.tm-label-line.mark .tm-label-badge { color: var(--textMarkers-markLabelColor, #fff); }
+.expressive-code .ec-line.tm-label-line .code::before { content: none; }
+.expressive-code .ec-line.tm-label-line { background: transparent; }
+.expressive-code .ec-line.tm-label-line .gutter { color: transparent; user-select: none; }
+
+.m3-lightbox {
+  width: fit-content;
+  max-width: calc(100vw - var(--m3e-space-8));
+  max-height: calc(100dvh - var(--m3e-space-8));
+  padding: var(--m3e-space-3);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--shape-corner-l);
+  background: var(--surface-container-lowest);
+  box-shadow: var(--m3e-elevation-4);
+}
+
+.m3-lightbox::backdrop { background: color-mix(in srgb, var(--mc-scrim, #000) 45%, transparent); }
+.m3-lightbox img {
+  display: block;
+  max-width: calc(100vw - var(--m3e-space-8) * 2);
+  max-height: calc(100dvh - 10rem);
+  border-radius: var(--shape-corner-m);
+}
+
+.m3-lightbox__caption { margin: var(--m3e-space-2) 0 0; color: var(--on-surface-variant); font: var(--m3e-type-body-small); text-align: center; }
+
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .loommark-editor-root > .cm-editor {
+  color: var(--on-surface);
+  background: var(--surface-container-low);
+  font-family: var(--m3e-font-mono-family);
+}
+
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .loommark-editor-root > .cm-editor .cm-scroller { font-family: var(--m3e-font-mono-family); }
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .loommark-editor-root > .cm-editor .cm-line { color: var(--on-surface); }
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .loommark-editor-root > .cm-editor .cm-activeLine { background: color-mix(in oklab, var(--primary) 6%, transparent); }
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .loommark-editor-root > .cm-editor .cm-cursor { border-left-color: var(--primary); }
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] .loommark-editor-root > .cm-editor .cm-gutters {
+  color: var(--on-surface-variant);
+  background: var(--surface-container-low);
+  border-color: var(--outline-variant);
+}
+
+.loommark-workspace[data-loommark-presentation-theme="shirone-m3"] {
+  --vscode-editor-background: var(--surface-container-low);
+  --vscode-editor-foreground: var(--on-surface);
+  --loommark-card-surface-base: var(--surface-container-lowest);
+}
+
+/* Popovers are created outside CodeMirror's scroll container so previews stay
+   in the top layer; this host keeps their M3 palette in the VS Code Webview. */
+.extension-demo-popover-layer {
+  position: fixed;
+  z-index: 2147483000;
+  inset: 0;
+  display: contents;
+  color: var(--on-surface);
+  font-family: var(--m3e-font-sans);
+}
+
+.extension-demo-popover-layer :is(.m3-content-note__popover, .m3-abbreviation__popover) {
+  z-index: 2147483000;
+}
+
+/* Classic LoomMark presentation uses the workbench's tab/disclosure controls
+   when Shirone M3 is not selected. */
+.loommark-workspace[data-loommark-presentation-theme="loommark"] .lm-editor-tabs {
+  display: flow-root;
+  margin: 0.75rem 0;
+  border: 1px solid var(--lmp-line, #c8c8c8);
+  border-radius: 0.6rem;
+  background: var(--lmp-card, #fff);
+}
+
+.loommark-workspace[data-loommark-presentation-theme="loommark"] .lm-editor-tabs__list {
+  display: flex;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--lmp-line, #c8c8c8);
+}
+
+.loommark-workspace[data-loommark-presentation-theme="loommark"] .lm-editor-tabs__tab {
+  padding: 0.55rem 0.9rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--lmp-muted, #666);
+  font: inherit;
+  cursor: pointer;
+}
+
+.loommark-workspace[data-loommark-presentation-theme="loommark"] .lm-editor-tabs__tab.is-active {
+  border-bottom-color: var(--lmp-accent, #7367d8);
+  color: var(--lmp-ink, #242424);
+  font-weight: 650;
+}
+
+.loommark-workspace[data-loommark-presentation-theme="loommark"] .lm-editor-tabs__panel[hidden] { display: none; }
+.loommark-workspace[data-loommark-presentation-theme="loommark"] .lm-editor-tabs__panel { padding: 0.5rem 1rem 1rem; }
+.loommark-workspace[data-loommark-presentation-theme="loommark"] .lm-editor-tabs__panel h4 { margin: 0.5rem 0; }
+.loommark-workspace[data-loommark-presentation-theme="loommark"] .lm-editor-details {
+  margin: 0.75rem 0;
+  border: 1px solid var(--lmp-line, #c8c8c8);
+  border-radius: 0.6rem;
+  background: var(--lmp-card, #fff);
+}
+.loommark-workspace[data-loommark-presentation-theme="loommark"] .lm-editor-details > summary {
+  padding: 0.55rem 0.9rem;
+  cursor: pointer;
+  font-weight: 650;
+}
+.loommark-workspace[data-loommark-presentation-theme="loommark"] .lm-editor-details__body { padding: 0 0.9rem 0.75rem; }

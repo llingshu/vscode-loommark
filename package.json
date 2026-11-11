@@ -134,7 +134,7 @@
         },
         {
           "command": "loommark.focusOutline",
-          "when": "activeCustomEditorId == loommark.editor && (config.loommark.outline == both || config.loommark.outline == explorer)",
+          "when": "activeCustomEditorId == loommark.editor && config.loommark.outline != off",
           "group": "navigation"
         },
         {
@@ -201,9 +201,15 @@
     "views": {
       "explorer": [
         {
+          "id": "loommark.discussions",
+          "name": "LoomMark Discussions",
+          "type": "webview",
+          "when": "activeCustomEditorId == loommark.editor"
+        },
+        {
           "id": "loommark.outline",
           "name": "Markdown Outline",
-          "when": "activeCustomEditorId == loommark.editor && (config.loommark.outline == both || config.loommark.outline == explorer)"
+          "when": "activeCustomEditorId == loommark.editor && config.loommark.outline != off"
         },
         {
           "id": "loommark.comments",
@@ -230,19 +236,20 @@
         "loommark.theme": {
           "type": "string",
           "enum": [
-            "vscode",
-            "crepe",
-            "frame",
-            "nord"
+            "loommark",
+            "shirone-m3"
           ],
           "enumDescriptions": [
-            "Follow the active VS Code color theme.",
-            "Use Crepe's warm editorial palette.",
-            "Use Crepe's neutral monochrome palette.",
-            "Use Crepe's cool Nord palette."
+            "Use the classic LoomMark presentation and follow the active VS Code color theme.",
+            "Use the Shirone Material 3 monochrome presentation."
           ],
-          "default": "vscode",
-          "description": "Color theme used by the LoomMark editor. Light and dark variants follow VS Code automatically."
+          "default": "shirone-m3",
+          "description": "Presentation theme used by the LoomMark editor and comment editors."
+        },
+        "loommark.comments.showAuthor": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show author names in the discussion panel."
         },
         "loommark.table": {
           "type": "string",
@@ -267,7 +274,7 @@
             "Bordered grid with lines around every cell.",
             "Booktabs-style three-line table: heavy top and bottom rules, a header rule, and light row separators, with no vertical lines."
           ],
-          "default": "grid",
+          "default": "ruled",
           "description": "Visual style used when rendering GFM tables."
         },
         "loommark.orderedListStyle": {
@@ -282,7 +289,7 @@
             "Hierarchical decimal numbering: 1, 2, 2.1, 2.2, 2.2.1.",
             "Alternates arabic numerals, letters, and lowercase roman numerals per nesting level (1, a, i), then repeats."
           ],
-          "default": "cycle",
+          "default": "decimal",
           "description": "How nested ordered list markers are numbered when rendered."
         },
         "loommark.listGuides": {
@@ -304,7 +311,7 @@
             "A colored left border bar per heading level, plus a faint background tint.",
             "Each heading's section wrapped in a bordered, rounded card, nested for sub-headings."
           ],
-          "default": "card",
+          "default": "off",
           "description": "Visually distinguish which heading a line is under. Cycle through modes from the editor title bar."
         },
         "loommark.cardBackgroundColors": {
@@ -312,44 +319,30 @@
           "items": {
             "type": "string"
           },
-          "default": [
-            "#7c3aed",
-            "#2563eb",
-            "#168a72",
-            "#b46a08",
-            "#be3455",
-            "#087f8c"
-          ],
-          "description": "Colors to cycle through per heading level for the Card background fill (CSS color values, e.g. \"#ff8800\"). Set to an empty array to draw no background at all."
+          "default": [],
+          "description": "Card fill colors by heading level. Shirone M3 defaults to no fill; LoomMark uses colored accents. Set to an empty array to draw no background."
         },
         "loommark.cardBorderColors": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "default": [
-            "#7c3aed",
-            "#2563eb",
-            "#168a72",
-            "#b46a08",
-            "#be3455",
-            "#087f8c"
-          ],
-          "description": "Colors to cycle through per heading level for Card/accent borders and rails (CSS color values, e.g. \"#ff8800\"). Set to an empty array to draw no border at all."
+          "default": ["var(--outline)"],
+          "description": "Card and accent border colors by heading level. Shirone M3 uses a neutral outline; LoomMark uses colored accents. Set to an empty array to draw no border."
         },
         "loommark.cardBackgroundStrength": {
           "type": "number",
-          "default": 0.06,
+          "default": 0.03,
           "minimum": 0,
           "maximum": 0.3,
-          "description": "Amount of each heading accent mixed into its translucent Card surface."
+          "description": "Amount of each heading accent mixed into its Card surface. Defaults vary with the presentation theme."
         },
         "loommark.cardBorderStrength": {
           "type": "number",
-          "default": 0.52,
+          "default": 0.88,
           "minimum": 0.15,
           "maximum": 1,
-          "description": "Strength of heading accent colors in Card borders. Lower values produce quieter, more neutral borders."
+          "description": "Strength of heading accent colors in Card borders. Defaults vary with the presentation theme."
         },
         "loommark.cardImage.enabled": {
           "type": "boolean",
@@ -448,7 +441,7 @@
         },
         "loommark.keyboardEditing": {
           "type": "boolean",
-          "default": false,
+          "default": true,
           "description": "Allow the text cursor to enter rendered images, tables, and math with the keyboard so they can be edited without a mouse. When disabled, the cursor skips over them and editing starts on click."
         },
         "loommark.outline": {
@@ -460,13 +453,13 @@
             "off"
           ],
           "enumDescriptions": [
-            "Show both the in-editor outline and the Explorer view.",
-            "Show only the in-editor outline.",
+            "Show the outline in VS Code Explorer (legacy value).",
+            "Show the outline in VS Code Explorer (legacy value).",
             "Show only the native Explorer view.",
-            "Disable both outlines."
+            "Hide the outline."
           ],
           "default": "both",
-          "description": "Controls where the Markdown document outline is shown."
+          "description": "Shows the Markdown document outline in VS Code Explorer. The former editor and both values are kept as Explorer aliases."
         }
       }
     }
@@ -495,11 +488,22 @@
     "@codemirror/search": "^6.7.1",
     "@codemirror/state": "^6.7.1",
     "@codemirror/view": "^6.43.6",
+    "@expressive-code/core": "^0.44.2",
+    "@expressive-code/plugin-collapsible-sections": "^0.44.2",
+    "@expressive-code/plugin-line-numbers": "^0.44.2",
+    "@fontsource-variable/jetbrains-mono": "5.3.0",
+    "@fontsource/outfit": "5.3.0",
     "@lezer/highlight": "^1.2.3",
     "@lezer/markdown": "^1.7.1",
     "@llingshu/loommark-core": "file:../loommark-core",
+    "@material/material-color-utilities": "^0.4.0",
+    "@panzoom/panzoom": "^4.6.2",
+    "expressive-code": "^0.44.2",
+    "js-sha1": "0.7.0",
     "katex": "^0.18.1",
-    "mdast-util-from-markdown": "^2.0.3"
+    "mdast-util-from-markdown": "^2.0.3",
+    "mermaid": "12.0.0",
+    "starlight-codeblocks": "1.2.0"
   },
   "devDependencies": {
     "@types/katex": "^0.16.8",

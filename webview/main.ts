@@ -1,10 +1,20 @@
-import { createLoomMarkEditor, createShironeEditorExtensions, type LoomMarkEditor } from '@llingshu/loommark-core';
+import { createLoomMarkEditor, defaultTheme, shironeMonochromeTheme, type LoomMarkEditor } from '@llingshu/loommark-core';
 import { EditorView } from '@codemirror/view';
+import '@fontsource/outfit/400.css';
+import '@fontsource/outfit/600.css';
+import '@fontsource/outfit/700.css';
+import '@fontsource/outfit/800.css';
+import '@fontsource-variable/jetbrains-mono';
 import '@llingshu/loommark-core/style.css';
+import 'katex/dist/katex.min.css';
 import './vscode-theme.css';
-import type { HostToWebview, PerformanceEvent, WebviewToHost } from '../src/protocol';
+import type { HostToWebview, PerformanceEvent, PresentationTheme, WebviewToHost } from '../src/protocol';
 import { CommentSyncState } from '../src/comment-sync-state';
 import { CommentPanel, type CommentPanelState } from './comment-panel';
+import { applyShironePresentation, createWysiwygExtension, enhanceCodeBlocks, warmCodePreviews } from './wysiwyg';
+import { ensureExpressiveCodeStyles } from './shirone/extensions.js';
+import { installShironeInteractions } from './shirone/interactions.js';
+import './shirone/editor-parity.css';
 
 declare function acquireVsCodeApi<State>(): {
   postMessage(message: WebviewToHost): void;
@@ -48,9 +58,90 @@ const root: HTMLElement = (() => {
   if (!candidate) throw new Error('Missing #loommark-root element');
   return candidate;
 })();
-
 let editor: LoomMarkEditor | undefined;
 let commentPanel: CommentPanel | undefined;
+const sidebarMode = document.body.classList.contains('loommark-comments-view');
+function mountNavigationButtons(outlineEnabled: boolean): void {
+  if (sidebarMode) return;
+  root.querySelector('.loommark-outline-native-fab')?.remove();
+  root.querySelector('.loommark-discussions-fab')?.remove();
+  const outlineButton = document.createElement('button');
+  outlineButton.type = 'button';
+  outlineButton.className = 'loommark-outline-native-fab';
+  outlineButton.title = '打开 VS Code 目录侧栏';
+  outlineButton.setAttribute('aria-label', outlineButton.title);
+  outlineButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h16"/></svg>';
+  outlineButton.hidden = !outlineEnabled;
+  outlineButton.addEventListener('click', () => vscode.postMessage({ type: 'openOutlineView' }));
+  const discussionsButton = document.createElement('button');
+  discussionsButton.type = 'button';
+  discussionsButton.className = 'loommark-discussions-fab';
+  discussionsButton.title = '打开 VS Code 批注侧栏';
+  discussionsButton.setAttribute('aria-label', discussionsButton.title);
+  discussionsButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8 8H4l2-4.2A8 8 0 1 1 20 11.5Z"/></svg>';
+  discussionsButton.addEventListener('click', () => vscode.postMessage({ type: 'openDiscussionView' }));
+  root.append(outlineButton, discussionsButton);
+  document.body.classList.toggle('loommark-outline-disabled', !outlineEnabled);
+}
+let sidebarDocumentKey: string | undefined;
+let nextSidebarSelectionId = 1;
+const sidebarSelections = new Map<number, (ok: boolean) => void>();
+function prepareSidebarSelection(): Promise<boolean> {
+  if (!sidebarMode) return Promise.resolve(true);
+  const requestId = nextSidebarSelectionId++;
+  return new Promise(resolve => {
+    sidebarSelections.set(requestId, resolve);
+    vscode.postMessage({ type: 'sidebarSelectionRequest', requestId });
+    window.setTimeout(() => { if (sidebarSelections.delete(requestId)) resolve(false); }, 15000);
+  });
+}
+function layoutDiagnostics(): Record<string, unknown> {
+  const measure = (selector: string) => {
+    const element = document.querySelector<HTMLElement>(selector);
+    if (!element) return null;
+    const rect = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    return {
+      className: element.className,
+      left: rect.left, right: rect.right, width: rect.width,
+      clientWidth: element.clientWidth, offsetWidth: element.offsetWidth,
+      scrollWidth: element.scrollWidth, scrollHeight: element.scrollHeight,
+      overflowX: style.overflowX, overflowY: style.overflowY,
+      paddingLeft: style.paddingLeft, paddingRight: style.paddingRight,
+      marginLeft: style.marginLeft, marginRight: style.marginRight,
+      scrollbarWidth: style.scrollbarWidth, scrollbarColor: style.scrollbarColor,
+    };
+  };
+  const scroller = document.querySelector<HTMLElement>('#loommark-root > .loommark-editor-root > .cm-editor .cm-scroller');
+  return {
+    version: '2026-11-09-body-padding-reset',
+    viewportWidth: window.innerWidth,
+    visualViewportWidth: window.visualViewport?.width,
+    devicePixelRatio: window.devicePixelRatio,
+    bodyClass: document.body.className,
+    html: measure('html'), body: measure('body'),
+    root: measure('#loommark-root'), editorRoot: measure('#loommark-root > .loommark-editor-root'),
+    editor: measure('#loommark-root > .loommark-editor-root > .cm-editor'),
+    scroller: measure('#loommark-root > .loommark-editor-root > .cm-editor .cm-scroller'),
+    webkitScrollbarWidth: scroller ? getComputedStyle(scroller, '::-webkit-scrollbar').width : null,
+    webkitScrollbarButtonDisplay: scroller ? getComputedStyle(scroller, '::-webkit-scrollbar-button').display : null,
+  };
+}
+let codePreviewGeneration = 0;
+let codePreviewTimer: number | undefined;
+
+function scheduleCodePreviews(source: string): void {
+  const generation = ++codePreviewGeneration;
+  if (codePreviewTimer !== undefined) window.clearTimeout(codePreviewTimer);
+  codePreviewTimer = window.setTimeout(() => {
+    codePreviewTimer = undefined;
+    void warmCodePreviews(source).then(changed => {
+      if (!changed || generation !== codePreviewGeneration || editor?.getText() !== source) return;
+      editor.refresh();
+      requestAnimationFrame(() => enhanceCodeBlocks(root));
+    }).catch(error => console.warn('[LoomMark] Code preview failed', error));
+  }, 60);
+}
 let commentSync = new CommentSyncState();
 let pendingCommentSelections = new Map<number, true>();
 let applyingHostSnapshot = false;
@@ -82,6 +173,39 @@ function resolveCommentSelections(): void {
   if (!commentSync.isClean) return;
   for (const requestId of pendingCommentSelections.keys()) sendCommentSelection(requestId);
 }
+
+function applyPresentationTheme(theme: PresentationTheme = 'shirone-m3'): void {
+  const palette = theme === 'shirone-m3' ? shironeMonochromeTheme : defaultTheme;
+  const dark = document.body.classList.contains('vscode-dark');
+  root.dataset.loommarkPresentationTheme = theme;
+  document.body.dataset.loommarkPresentationTheme = theme;
+  applyShironePresentation(root, theme, dark);
+  void ensureExpressiveCodeStyles(document);
+  installShironeInteractions(document, root);
+  enhanceCodeBlocks(root);
+  for (const token of ['accent', 'text', 'surface'] as const) {
+    const value = palette.tokens[token];
+    if (typeof value === 'string') root.style.setProperty(`--loommark-presentation-${token}`, value);
+  }
+}
+
+applyPresentationTheme();
+
+root.addEventListener('click', event => {
+  const target = event.target instanceof Element ? event.target : null;
+  const marker = target?.closest<HTMLElement>(
+    '.cm-loommark-shirone-wysiwyg-body-preview .lm-comment-anchor[data-comment-thread], '
+    + '.cm-loommark-shirone-wysiwyg-body-preview .lm-comment-block[data-comment-thread]',
+  );
+  if (!marker || !root.contains(marker)) return;
+  if (marker.classList.contains('lm-comment-block') && target?.closest('a,button,input,select,textarea,summary')) return;
+  const id = marker.dataset.commentThread;
+  if (!id || !editor?.comments?.getModel().threads.some(thread => thread.id === id)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (commentPanel) commentPanel.open(id);
+  else vscode.postMessage({ type: 'commentOpen', threadId: id });
+}, true);
 
 const connectionWarning = document.createElement('section');
 connectionWarning.className = 'loommark-connection-warning';
@@ -159,18 +283,27 @@ initialConnectionTimeout = window.setTimeout(() => {
 window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
   const message = event.data;
   if (message.type === 'init') {
+    const switchedSidebarDocument = sidebarMode && sidebarDocumentKey !== message.documentKey;
+    if (switchedSidebarDocument) {
+      commentPanelState = undefined;
+      sidebarDocumentKey = message.documentKey;
+    }
     perfLog('init-received', `textLength=${message.text.length}`);
     clearInitialConnectionTimeout();
     clearAllSyncTimeouts();
     pendingCommentSelections.clear();
     commentSync = new CommentSyncState();
     initialized = true;
-    commentPanelState = commentPanel?.getDraftState() ?? commentPanelState;
+    if (!switchedSidebarDocument) commentPanelState = commentPanel?.getDraftState() ?? commentPanelState;
     commentPanel?.destroy();
     editor?.destroy();
+    if (codePreviewTimer !== undefined) window.clearTimeout(codePreviewTimer);
+    codePreviewGeneration++;
+    applyPresentationTheme(message.presentationTheme);
     const editorStartedAt = performance.now();
     editor = createLoomMarkEditor(root, {
       ...message,
+      outline: 'off',
       documentRevision: message.revision,
       initialOutlineCollapsed: savedState?.outlineCollapsed,
       initialCursor: savedState?.cursor,
@@ -203,17 +336,19 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
       },
       comments: {
         onOpen(thread) {
-          commentPanel?.open(thread.id);
+          if (commentPanel) commentPanel.open(thread.id);
+          else vscode.postMessage({ type: 'commentOpen', threadId: thread.id });
         },
       },
       extensions: [
-        createShironeEditorExtensions({ mode: 'components' }),
+        createWysiwygExtension({ theme: message.presentationTheme ?? 'shirone-m3', dark: document.body.classList.contains('vscode-dark') }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !applyingHostSnapshot) commentSync.markLocalChange();
+          if (update.docChanged) scheduleCodePreviews(update.state.doc.toString());
         }),
       ],
     });
-    if (editor.comments) commentPanel = new CommentPanel(
+    if (sidebarMode && editor.comments) commentPanel = new CommentPanel(
       root,
       editor.comments,
       (href, wiki) => new Promise(resolve => {
@@ -228,15 +363,23 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
         commentPanelState = state;
         if (lastEditorState) vscode.setState({ ...lastEditorState, commentPanel: state });
       },
+      prepareSidebarSelection,
     );
+    mountNavigationButtons(message.outline !== 'off');
     perfLog('editor-created', `duration=${Math.round(performance.now() - editorStartedAt)}ms`);
+    scheduleCodePreviews(editor.getText());
     root.append(connectionWarning);
     hideConnectionWarning();
+    requestAnimationFrame(() => enhanceCodeBlocks(root));
     requestAnimationFrame(() => requestAnimationFrame(() => perfLog('first-frame')));
   } else if (message.type === 'configuration') {
     perfLog('configuration-received');
-    editor?.updateConfiguration(message);
+    applyPresentationTheme(message.presentationTheme);
+    editor?.updateConfiguration({ ...message, outline: 'off' });
+    mountNavigationButtons(message.outline !== 'off');
+    editor?.refresh();
     commentPanel?.updateConfiguration(message);
+    requestAnimationFrame(() => enhanceCodeBlocks(root));
   } else if (message.type === 'ack') {
     clearSyncTimeout(message.clientRevision);
     hideConnectionWarning();
@@ -258,6 +401,22 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
     } finally {
       applyingHostSnapshot = false;
     }
+  } else if (message.type === 'sidebarSelection') {
+    const resolve = sidebarSelections.get(message.requestId);
+    sidebarSelections.delete(message.requestId);
+    if (!resolve) return;
+    const view = editor?.comments?.getView();
+    if (message.error || !view || editor?.getText() !== message.source || message.from === message.to) { resolve(false); return; }
+    view.dispatch({ selection: { anchor: message.from, head: message.to } });
+    resolve(true);
+  } else if (message.type === 'sidebarEmpty') {
+    for (const resolve of sidebarSelections.values()) resolve(false);
+    sidebarSelections.clear();
+    commentPanel?.destroy(); commentPanel = undefined;
+    editor?.destroy(); editor = undefined;
+    root.replaceChildren();
+    const empty = document.createElement('p'); empty.className = 'lmp-empty';
+    empty.textContent = '打开 LoomMark 文档后，这里会显示完整讨论。'; root.append(empty);
   } else if (message.type === 'revealHeading') {
     editor?.revealHeadingByOrdinal(message.ordinal);
   } else if (message.type === 'wikiFilesChanged') {
@@ -270,9 +429,11 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
   } else if (message.type === 'cancelCommentSelection') {
     pendingCommentSelections.delete(message.requestId);
   } else if (message.type === 'composeComment') {
-    commentPanel?.create();
+    if (commentPanel) void commentPanel.create();
+    else vscode.postMessage({ type: 'openDiscussionComposer' });
   } else if (message.type === 'selectComment') {
-    editor?.comments?.select(message.threadId, true);
+    if (commentPanel) commentPanel.open(message.threadId);
+    else editor?.comments?.select(message.threadId, true);
   } else if (message.type === 'linkOpenResult') {
     pendingLinkRequest?.(message);
     pendingLinkRequest = undefined;
@@ -281,7 +442,7 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
     pendingPasteRequests.delete(message.requestId);
     resolve?.(message);
   } else if (message.type === 'requestDiagnostics') {
-    const report = editor ? JSON.stringify(editor.getDiagnosticsReport(), null, 2) : '{}';
+    const report = JSON.stringify({ core: editor?.getDiagnosticsReport(), layout: layoutDiagnostics() }, null, 2);
     vscode.postMessage({ type: 'diagnostics', report });
   }
 });

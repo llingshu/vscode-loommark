@@ -17,9 +17,12 @@ export type {
 } from '@llingshu/loommark-core/pure';
 export { CARD_MODE_ORDER } from '@llingshu/loommark-core/pure';
 
+export type PresentationTheme = 'loommark' | 'shirone-m3';
+export type HostEditorConfiguration = EditorConfiguration & { presentationTheme: PresentationTheme; commentShowAuthor: boolean };
+
 export type HostToWebview =
-  | ({ type: 'init'; text: string; revision: number; resourceBase: string; wikiFiles: string[] } & EditorConfiguration)
-  | ({ type: 'configuration' } & EditorConfiguration)
+  | ({ type: 'init'; text: string; revision: number; resourceBase: string; wikiFiles: string[]; documentKey?: string } & HostEditorConfiguration)
+  | ({ type: 'configuration' } & HostEditorConfiguration)
   | { type: 'ack'; clientRevision: number; documentRevision: number; text: string }
   | { type: 'syncError'; clientRevision: number; error: string }
   | { type: 'documentChanged'; text: string; documentRevision: number }
@@ -31,7 +34,9 @@ export type HostToWebview =
   | { type: 'wikiFilesChanged'; wikiFiles: string[] }
   | { type: 'linkOpenResult'; href: string; status: 'opened' | 'error'; resolvedUri?: string; error?: string }
   | { type: 'requestDiagnostics' }
-  | { type: 'imagePasteResult'; requestId: number; relativePath?: string; error?: string };
+  | { type: 'imagePasteResult'; requestId: number; relativePath?: string; error?: string }
+  | { type: 'sidebarSelection'; requestId: number; from: number; to: number; source: string; error?: string }
+  | { type: 'sidebarEmpty' };
 
 export type PerformanceEvent = {
   at: string;
@@ -48,7 +53,11 @@ export type WebviewToHost =
   | { type: 'pasteImage'; requestId: number; data: string; mimeType: string }
   | { type: 'performance'; events: PerformanceEvent[] }
   | { type: 'commentSelection'; requestId: number; from: number; to: number; source: string }
-  | { type: 'commentOpen'; threadId: string };
+  | { type: 'commentOpen'; threadId: string }
+  | { type: 'sidebarSelectionRequest'; requestId: number }
+  | { type: 'openDiscussionView' }
+  | { type: 'openOutlineView' }
+  | { type: 'openDiscussionComposer' };
 
 export function isWebviewMessage(value: unknown): value is WebviewToHost {
   if (!value || typeof value !== 'object') return false;
@@ -67,6 +76,10 @@ export function isWebviewMessage(value: unknown): value is WebviewToHost {
   if (message.type === 'commentOpen') {
     return typeof message.threadId === 'string' && message.threadId.trim().length > 0;
   }
+  if (message.type === 'sidebarSelectionRequest') return Number.isSafeInteger(message.requestId) && (message.requestId as number) > 0;
+  if (message.type === 'openDiscussionView') return true;
+  if (message.type === 'openOutlineView') return true;
+  if (message.type === 'openDiscussionComposer') return true;
   if (message.type === 'diagnostics') return typeof message.report === 'string';
   if (message.type === 'pasteImage') {
     return Number.isInteger(message.requestId)
