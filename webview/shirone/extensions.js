@@ -246,7 +246,10 @@ function applyFrameFlavor(html, meta = "") {
   const frame = meta.match(/(?:^|\s)frame=(?:["']?)(code|terminal|macos|none|starlight)(?:["']?)(?:\s|$)/i)?.[1]?.toLowerCase();
   const theme = meta.match(/(?:^|\s)theme=(?:["']?)(starlight)(?:["']?)(?:\s|$)/i)?.[1]?.toLowerCase()
     ?? (frame === "starlight" ? "starlight" : undefined);
-  const colorScheme = meta.match(/(?:^|\s)color-scheme=(?:["']?)(dark|light)(?:["']?)(?:\s|$)/i)?.[1]?.toLowerCase();
+  // The Starlight surface is dark unless the fence asks for light; without an explicit scheme
+  // its tokens would otherwise follow the reader's light palette and vanish on that surface.
+  const colorScheme = meta.match(/(?:^|\s)color-scheme=(?:["']?)(dark|light)(?:["']?)(?:\s|$)/i)?.[1]?.toLowerCase()
+    ?? (theme === "starlight" ? "dark" : undefined);
   if (!frame && !theme && !colorScheme) return html;
   const template = document.createElement("template");
   template.innerHTML = html;

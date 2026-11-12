@@ -208,7 +208,8 @@ export function enhanceCodeBlocks(root: ParentNode): void {
   const theme = presentation.theme === 'shirone-m3' && presentation.dark ? 'dark' : 'light';
   for (const host of hosts) {
     const meta = host.getAttribute('data-expressive-code-meta') ?? '';
-    const blockTheme = meta.match(/(?:^|\s)color-scheme=(?:["']?)(dark|light)(?:["']?)(?:\s|$)/i)?.[1]?.toLowerCase() ?? theme;
+    const blockTheme = meta.match(/(?:^|\s)color-scheme=(?:["']?)(dark|light)(?:["']?)(?:\s|$)/i)?.[1]?.toLowerCase()
+      ?? (/(?:^|\s)(?:theme|frame)=["']?starlight["']?(?:\s|$)/i.test(meta) ? 'dark' : theme);
     host.dataset.ecTheme = blockTheme;
     for (const code of Array.from(host.querySelectorAll('code'))) code.dataset.ecTheme = blockTheme;
     for (const renderer of Array.from(host.querySelectorAll<HTMLElement>('.expressive-code'))) renderer.dataset.ecTheme = blockTheme;

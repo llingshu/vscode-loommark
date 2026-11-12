@@ -97,6 +97,19 @@ const starlightBrowser = {
   },
 };
 
+// LOOMMARK_CORE_DIR=<core checkout> builds against that checkout's dist instead of the linked
+// package, so an unmerged core branch can be tested without relinking node_modules.
+const coreDir = process.env.LOOMMARK_CORE_DIR;
+const coreOverride = {
+  name: 'loommark-core-override',
+  setup(build) {
+    const targets = { '': 'dist/index.js', '/pure': 'dist/pure.js', '/style.css': 'dist/index.css' };
+    build.onResolve({ filter: /^@llingshu\/loommark-core(?:\/pure|\/style\.css)?$/ }, (args) =>
+      ({ path: join(coreDir, targets[args.path.slice('@llingshu/loommark-core'.length)]) }));
+  },
+};
+if (coreDir) console.log(`Using loommark-core from ${coreDir}`);
+
 const builds = [
   {
     ...common,
@@ -113,7 +126,7 @@ const builds = [
     platform: 'browser',
     format: 'iife',
     alias,
-    plugins: [starlightBrowser],
+    plugins: [...(coreDir ? [coreOverride] : []), starlightBrowser],
     // The webview runs in Chromium, which always prefers woff2; drop legacy font fallbacks.
     loader: { '.woff': 'empty', '.woff2': 'dataurl', '.ttf': 'empty' },
   },

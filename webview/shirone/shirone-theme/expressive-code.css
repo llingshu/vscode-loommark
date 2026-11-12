@@ -125,6 +125,12 @@
 	opacity: 1 !important;
 }
 
+/* Starlight keeps its copy button visible, so the hover-swapped language badge would sit
+   underneath it and read as a second button. */
+.expressive-code .frame.theme-starlight pre[data-language]::before {
+	display: none;
+}
+
 .expressive-code .frame.theme-starlight .copy {
 	top: 7px !important;
 	right: 8px !important;
