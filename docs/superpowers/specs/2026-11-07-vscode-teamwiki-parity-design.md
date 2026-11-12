@@ -143,9 +143,9 @@ Status:
   previews. 5173's default is tonalSpot with tinted surfaces.
 - OPEN, intentional: the revealed Starlight tab title is readable here; 5173 paints it
   rgb(54,48,57) on #191a20.
-- OPEN, needs a user decision: the comments sidebar keeps its compact design (icon actions, no
-  author line or status chip, a separate VS Code view), while 5173 shows author, status and
-  edit/delete links inline.
+- OPEN, intentional, user decision 2026-11-11 ("保持精简版"): the comments sidebar keeps its
+  compact design (icon actions, author per `loommark.comments.showAuthor`, context-menu tools, a
+  separate VS Code view) rather than 5173's inline author, status chip and text links.
 - PASS (narrow editor, 360 and 520 px): no horizontal overflow across the whole document; the
   theme's sub-640 px rules apply as in 5173. All 14 Mermaid diagram types reach `ready` in both.
 - UNVERIFIED: actual VS Code F5 rendering (Webview CSP, real theme variables, font loading) and
