@@ -146,8 +146,10 @@ Status:
 - OPEN, needs a user decision: the comments sidebar keeps its compact design (icon actions, no
   author line or status chip, a separate VS Code view), while 5173 shows author, status and
   edit/delete links inline.
-- UNVERIFIED: actual VS Code F5 rendering (Webview CSP, real theme variables, font loading), the
-  host-driven badge → sidebar navigation across the two Webviews, and narrow panes below 640 px.
+- PASS (narrow editor, 360 and 520 px): no horizontal overflow across the whole document; the
+  theme's sub-640 px rules apply as in 5173. All 14 Mermaid diagram types reach `ready` in both.
+- UNVERIFIED: actual VS Code F5 rendering (Webview CSP, real theme variables, font loading) and
+  the host-driven badge → sidebar navigation across the two Webviews.
   The in-editor rail acceptance scripts were replaced by `scripts/comment-view-acceptance.mjs`
   (17 checks, passing). Writing it exposed lost drafts in the comments view: its document key was
   not persisted, so the first `init` after a reload discarded every unsent draft. That is now fixed.
