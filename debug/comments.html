@@ -53,6 +53,8 @@ window.canonicalSource=TEST_DOC; window.hostRevision=1;
                   revision: 1,
                   resourceBase: 'https://example.invalid/doc/',
                   wikiFiles: [],
+                  // VS Code always identifies the document; the comments view keys its drafts by it.
+                  documentKey: window.fixtureDocumentKey ?? 'file:///harness/document.md',
                   syncDelay: 180,
                   theme: 'vscode',
                   outline: 'off',

@@ -53,3 +53,12 @@ test('comment composer Mod-Enter submits the form that currently contains the ed
   assert.doesNotMatch(panel, /const form = host\.closest\('form'\)/, 'a form captured at mount time goes stale after re-render');
   assert.match(panel, /Prec\.highest\(keymap\.of\(\[\{ key: 'Mod-Enter', preventDefault: true, run: view => \{\s*const current = view\.dom\.closest\('form'\);[\s\S]*?current\.requestSubmit\(\);/, 'must outrank defaultKeymap insertBlankLine');
 });
+
+test('comments view persists drafts with their document across a Webview reload', async () => {
+  const main = await read('webview/main.ts');
+  assert.match(main, /let sidebarDocumentKey: string \| undefined = savedState\?\.commentDocumentKey;/);
+  assert.doesNotMatch(main, /if \(lastEditorState\) vscode\.setState\(\{ \.\.\.lastEditorState, commentPanel: state \}\)/, 'drafts must not depend on editor state reports');
+  assert.equal([...main.matchAll(/vscode\.setState\(/g)].length, 1, 'one state writer keeps the document key with the drafts');
+  assert.match(main, /function persistState\(next: SavedState\): void \{\s*lastEditorState = sidebarMode \? \{ \.\.\.next, commentDocumentKey: sidebarDocumentKey \} : next;/);
+  assert.match(main, /persistState\(\{ \.\.\.lastEditorState, commentPanel: state \}\);/);
+});

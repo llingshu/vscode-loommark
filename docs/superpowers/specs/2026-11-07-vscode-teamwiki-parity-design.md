@@ -148,5 +148,6 @@ Status:
   edit/delete links inline.
 - UNVERIFIED: actual VS Code F5 rendering (Webview CSP, real theme variables, font loading), the
   host-driven badge → sidebar navigation across the two Webviews, and narrow panes below 640 px.
-  `scripts/comment-panel-*-acceptance.mjs` still expect the rail inside the editor Webview and
-  need updating for the separate comments view.
+  The in-editor rail acceptance scripts were replaced by `scripts/comment-view-acceptance.mjs`
+  (17 checks, passing). Writing it exposed lost drafts in the comments view: its document key was
+  not persisted, so the first `init` after a reload discarded every unsent draft. That is now fixed.

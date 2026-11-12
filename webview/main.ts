@@ -26,8 +26,10 @@ declare function acquireVsCodeApi<State>(): {
 
 type SavedState = {
   commentPanel?: CommentPanelState;
-  text: string;
-  documentRevision: number;
+  /** Comments view only: the document the saved drafts belong to. */
+  commentDocumentKey?: string;
+  text?: string;
+  documentRevision?: number;
   outlineCollapsed?: boolean;
   cursor?: number;
   viewport?: { scrollTop: number; anchor: number; offset: number };
@@ -85,7 +87,14 @@ function mountNavigationButtons(outlineEnabled: boolean): void {
   root.append(outlineButton, discussionsButton);
   document.body.classList.toggle('loommark-outline-disabled', !outlineEnabled);
 }
-let sidebarDocumentKey: string | undefined;
+// Restored with the drafts so a reloaded comments view does not mistake its first init for a
+// switch to another document and discard them.
+let sidebarDocumentKey: string | undefined = savedState?.commentDocumentKey;
+/** Single writer for Webview state, so editor and draft updates cannot drop each other's fields. */
+function persistState(next: SavedState): void {
+  lastEditorState = sidebarMode ? { ...next, commentDocumentKey: sidebarDocumentKey } : next;
+  vscode.setState(lastEditorState);
+}
 let nextSidebarSelectionId = 1;
 const sidebarSelections = new Map<number, (ok: boolean) => void>();
 function prepareSidebarSelection(): Promise<boolean> {
@@ -359,8 +368,7 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
         });
       },
       onStateChange(state) {
-        lastEditorState = { ...state, commentPanel: commentPanelState };
-        vscode.setState(lastEditorState);
+        persistState({ ...state, commentPanel: commentPanelState });
       },
       comments: {
         onOpen(thread) {
@@ -389,7 +397,9 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
       commentPanelState,
       state => {
         commentPanelState = state;
-        if (lastEditorState) vscode.setState({ ...lastEditorState, commentPanel: state });
+        // Persist drafts on their own: VS Code disposes a collapsed comments view and restores
+        // only this state, independent of whether the editor has reported any.
+        persistState({ ...lastEditorState, commentPanel: state });
       },
       prepareSidebarSelection,
     );

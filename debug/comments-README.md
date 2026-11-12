@@ -11,12 +11,11 @@ Chromium executable if those are not discoverable by default. Optional variables
 `COMMENT_HARNESS_URL` (defaults to `http://127.0.0.1:18735/debug/comments.html`) and
 `COMMENT_EVIDENCE_DIR` (directory ending with `/`, defaults to `/tmp/loommark-comment-panel/`).
 
-- `scripts/comment-panel-acceptance.mjs`: thread operations, Core undo/redo, selection creation,
-  sidebar/float, dark/narrow screenshots.
-- `scripts/comment-panel-edge-acceptance.mjs`: legacy/diagnostic/orphan fixtures, inert raw HTML,
-  pending typing and stale edit protection.
-- `scripts/comment-panel-drafts-acceptance.mjs`: synchronized draft text, switching, unrelated
-  deletion, reinitialization/reload and explicit cancellation.
+- `scripts/comment-view-acceptance.mjs`: the separate VS Code comments view
+  (`body.loommark-comments-view`): rich replies via button and Ctrl/Cmd+Enter, inline edit, context
+  menu renumber/color/delete, resolve/filter/reopen, draft survival across a Webview reload and
+  explicit cancel, legacy and diagnostic fixtures, inert raw HTML, dark and narrow layouts.
+  It replaces the earlier in-editor rail scripts, which no longer match the UI.
 
 These files are excluded from the VSIX. Actual VS Code install and host behavior are separate
 local acceptance steps.
