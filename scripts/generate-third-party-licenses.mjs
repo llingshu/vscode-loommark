@@ -65,5 +65,14 @@ for (const dependency of packages) {
   lines.push('', '--------------------------------------------------------------------------------', '');
 }
 
+// Core's Shirone preset entry carries a few packages inside its own bundle, so they never show
+// up as separate inputs above. Core lists them, with licences, in its THIRD_PARTY_NOTICES.md.
+const coreRoot = process.env.LOOMMARK_CORE_DIR ?? 'node_modules/@llingshu/loommark-core';
+const coreNotices = await readFile(path.join(coreRoot, 'THIRD_PARTY_NOTICES.md'), 'utf8').catch(() => undefined);
+if (coreNotices) {
+  lines.push('Packages bundled inside @llingshu/loommark-core', '', coreNotices.trim());
+  lines.push('', '--------------------------------------------------------------------------------', '');
+}
+
 await writeFile('THIRD_PARTY_LICENSES.txt', `${lines.join('\n')}\n`);
 console.log(`Recorded licenses for ${packages.length} bundled packages.`);

@@ -5,7 +5,7 @@ import { fromMarkdown } from 'mdast-util-from-markdown';
 import { buildCommentTree } from '../src/comment-view-model';
 import type { HostEditorConfiguration, PresentationTheme } from '../src/protocol';
 import './comment-panel.css';
-import { applyShironePresentation, createWysiwygExtension, enhanceCodeBlocks, renderCommentComponents, warmCodePreviews } from './wysiwyg';
+import { applyShironePresentation, createWysiwygExtension, enhanceCodeBlocks, renderCommentComponents } from './wysiwyg';
 
 const paths: Record<string, string> = {
   number: 'M5 3 3 21M15 3l-2 18M1 9h19M0 15h19',
@@ -245,20 +245,6 @@ export class CommentPanel {
       const observer = new MutationObserver(() => enhanceCodeBlocks(host));
       observer.observe(host, { childList: true, subtree: true });
       const miniRef: { editor?: LoomMarkEditor } = {};
-      let previewGeneration = 0;
-      let previewTimer: number | undefined;
-      const schedulePreview = (source: string): void => {
-        const generation = ++previewGeneration;
-        if (previewTimer !== undefined) window.clearTimeout(previewTimer);
-        previewTimer = window.setTimeout(() => {
-          previewTimer = undefined;
-          void warmCodePreviews(source).then(changed => {
-            if (!changed || generation !== previewGeneration || miniRef.editor?.getText() !== source) return;
-            miniRef.editor.refresh();
-            requestAnimationFrame(() => enhanceCodeBlocks(host));
-          }).catch(error => console.warn('[LoomMark] Comment code preview failed', error));
-        }, 60);
-      };
       const mini = createLoomMarkEditor(host, {
         ...this.miniConfiguration(),
         text: draft.body,
@@ -271,7 +257,7 @@ export class CommentPanel {
         onOpenLink: (href, wiki) => this.openLink(href, wiki),
         onStateChange: () => {},
         extensions: [
-          createWysiwygExtension({ theme: presentationTheme, dark: document.body.classList.contains('vscode-dark') }),
+          createWysiwygExtension(),
           // CodeMirror's default keymap (included by Core) binds Mod-Enter to insertBlankLine, so the
           // submit shortcut needs the highest precedence. Re-rendering moves this host into a fresh
           // <form>; resolve it at key time rather than submitting one captured at mount.
@@ -284,7 +270,6 @@ export class CommentPanel {
           EditorView.updateListener.of((update) => {
             if (!update.docChanged) return;
             const text = update.state.doc.toString();
-            schedulePreview(text);
             draft.body = text;
             this.onDraftState(this.getDraftState());
             for (const [otherHost, other] of this.miniEditors) {
@@ -294,11 +279,8 @@ export class CommentPanel {
         ],
       });
       miniRef.editor = mini;
-      schedulePreview(mini.getText());
       const originalDestroy = mini.destroy.bind(mini);
       mini.destroy = () => {
-        previewGeneration++;
-        if (previewTimer !== undefined) window.clearTimeout(previewTimer);
         miniRef.editor = undefined;
         observer.disconnect();
         originalDestroy();

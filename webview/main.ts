@@ -1,4 +1,4 @@
-import { createLoomMarkEditor, defaultTheme, shironeMonochromeTheme, type LoomMarkEditor } from '@llingshu/loommark-core';
+import { createLoomMarkEditor, type LoomMarkEditor } from '@llingshu/loommark-core';
 import { EditorView } from '@codemirror/view';
 import '@fontsource/outfit/400.css';
 import '@fontsource/outfit/600.css';
@@ -11,12 +11,7 @@ import './vscode-theme.css';
 import type { HostEditorConfiguration, HostToWebview, PerformanceEvent, PresentationTheme, WebviewToHost } from '../src/protocol';
 import { CommentSyncState } from '../src/comment-sync-state';
 import { CommentPanel, type CommentPanelState } from './comment-panel';
-import { applyShironePresentation, createWysiwygExtension, enhanceCodeBlocks, warmCodePreviews } from './wysiwyg';
-import { ensureExpressiveCodeStyles } from './shirone/extensions.js';
-import { installShironeInteractions } from './shirone/interactions.js';
-// Ported 5173 editor rules first; editor-parity.css then applies this host's corrections.
-import './shirone/teamwiki-editor.css';
-import './shirone/editor-parity.css';
+import { applyShironePresentation, createWysiwygExtension, enhanceCodeBlocks } from './wysiwyg';
 
 declare function acquireVsCodeApi<State>(): {
   postMessage(message: WebviewToHost): void;
@@ -138,21 +133,6 @@ function layoutDiagnostics(): Record<string, unknown> {
     webkitScrollbarButtonDisplay: scroller ? getComputedStyle(scroller, '::-webkit-scrollbar-button').display : null,
   };
 }
-let codePreviewGeneration = 0;
-let codePreviewTimer: number | undefined;
-
-function scheduleCodePreviews(source: string): void {
-  const generation = ++codePreviewGeneration;
-  if (codePreviewTimer !== undefined) window.clearTimeout(codePreviewTimer);
-  codePreviewTimer = window.setTimeout(() => {
-    codePreviewTimer = undefined;
-    void warmCodePreviews(source).then(changed => {
-      if (!changed || generation !== codePreviewGeneration || editor?.getText() !== source) return;
-      editor.refresh();
-      requestAnimationFrame(() => enhanceCodeBlocks(root));
-    }).catch(error => console.warn('[LoomMark] Code preview failed', error));
-  }, 60);
-}
 let commentSync = new CommentSyncState();
 let pendingCommentSelections = new Map<number, true>();
 let applyingHostSnapshot = false;
@@ -186,18 +166,9 @@ function resolveCommentSelections(): void {
 }
 
 function applyPresentationTheme(theme: PresentationTheme = 'shirone-m3'): void {
-  const palette = theme === 'shirone-m3' ? shironeMonochromeTheme : defaultTheme;
-  const dark = document.body.classList.contains('vscode-dark');
-  root.dataset.loommarkPresentationTheme = theme;
   document.body.dataset.loommarkPresentationTheme = theme;
-  applyShironePresentation(root, theme, dark);
-  void ensureExpressiveCodeStyles(document);
-  installShironeInteractions(document, root);
-  enhanceCodeBlocks(root);
-  for (const token of ['accent', 'text', 'surface'] as const) {
-    const value = palette.tokens[token];
-    if (typeof value === 'string') root.style.setProperty(`--loommark-presentation-${token}`, value);
-  }
+  // Core's Shirone preset sets the root's classes, colour tokens, code styles and interactions.
+  applyShironePresentation(root, theme, document.body.classList.contains('vscode-dark'));
 }
 
 applyPresentationTheme();
@@ -333,8 +304,6 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
     if (!switchedSidebarDocument) commentPanelState = commentPanel?.getDraftState() ?? commentPanelState;
     commentPanel?.destroy();
     editor?.destroy();
-    if (codePreviewTimer !== undefined) window.clearTimeout(codePreviewTimer);
-    codePreviewGeneration++;
     latestConfiguration = message;
     applyPresentationTheme(message.presentationTheme);
     const editorStartedAt = performance.now();
@@ -377,10 +346,9 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
         },
       },
       extensions: [
-        createWysiwygExtension({ theme: message.presentationTheme ?? 'shirone-m3', dark: document.body.classList.contains('vscode-dark') }),
+        createWysiwygExtension(),
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !applyingHostSnapshot) commentSync.markLocalChange();
-          if (update.docChanged) scheduleCodePreviews(update.state.doc.toString());
         }),
       ],
     });
@@ -405,7 +373,6 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
     );
     mountNavigationButtons(message.outline !== 'off');
     perfLog('editor-created', `duration=${Math.round(performance.now() - editorStartedAt)}ms`);
-    scheduleCodePreviews(editor.getText());
     root.append(connectionWarning);
     hideConnectionWarning();
     requestAnimationFrame(() => enhanceCodeBlocks(root));

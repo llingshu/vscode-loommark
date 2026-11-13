@@ -5,18 +5,6 @@ import { readFile } from 'node:fs/promises';
 const repoRoot = new URL('..', import.meta.url).pathname;
 const read = name => readFile(`${repoRoot}${name}`, 'utf8');
 
-test('dynamic widget refresh avoids observer feedback loops and keeps one controller', async () => {
-  const interactions = await read('webview/shirone/interactions.js');
-  assert.match(interactions, /attributeFilter: \["data-ec-theme", "data-loommark-presentation-theme"\]/);
-  assert.doesNotMatch(interactions, /attributeFilter:.*data-mermaid-theme/);
-  assert.match(interactions, /const scheduleRefresh = \(\) => \{/);
-  assert.match(interactions, /observer = new MutationObserver\(scheduleRefresh\)/);
-  assert.match(interactions, /if \(interactionsInstalled\) return;/);
-  assert.match(interactions, /presentationRoot = document\.body;/);
-  assert.match(interactions, /themeSource = document\.getElementById\("loommark-root"\) \?\? presentationRoot;/);
-  assert.match(interactions, /currentThemeFingerprint !== theme\.fingerprint/);
-});
-
 test('configuration changes refresh both editor surfaces', async () => {
   const [main, panel] = await Promise.all([read('webview/main.ts'), read('webview/comment-panel.ts')]);
   assert.match(main, /editor\?\.updateConfiguration\(\{ \.\.\.configuration, outline: 'off' \}\);\s*mountNavigationButtons\(configuration\.outline !== 'off'\);\s*editor\?\.refresh\(\);/);
@@ -36,16 +24,17 @@ test('default presentation settings stay consistent in the host and Webview', as
   assert.equal(JSON.parse(pkg).contributes.configuration.properties['loommark.theme'].default, 'shirone-m3');
 });
 
-test('WYSIWYG previews render exactly once and do not duplicate copy handlers', async () => {
-  const [wysiwyg, extensions, interactions] = await Promise.all([
-    read('webview/wysiwyg.ts'), read('webview/shirone/extensions.js'), read('webview/shirone/interactions.js'),
+test('code previews are scheduled by the Core preset, not by each editor surface', async () => {
+  const [main, panel, wysiwyg] = await Promise.all([
+    read('webview/main.ts'), read('webview/comment-panel.ts'), read('webview/wysiwyg.ts'),
   ]);
-  assert.match(extensions, /promoteLongTextMarkerLabels\(host\);/);
-  assert.match(wysiwyg, /promoteLongTextMarkerLabels\(host\);/);
-  assert.doesNotMatch(wysiwyg, /renderExpressiveCodeHost\(host\)\.then\(\(\) => promoteLongTextMarkerLabels/);
-  assert.doesNotMatch(wysiwyg, /installExpressiveCodeInteractions/);
-  assert.match(interactions, /target\.matches\("\.copy-btn"\)/);
-  assert.match(interactions, /if \(interactionsInstalled\) return;/);
+  // One preset owns the code cache and the redraw after highlighting; a second scheduler in a
+  // host surface would render every block twice.
+  assert.equal([...wysiwyg.matchAll(/createShironePreset\(/g)].length, 1);
+  for (const [name, source] of [['main', main], ['panel', panel], ['wysiwyg', wysiwyg]]) {
+    assert.doesNotMatch(source, /warmCode|setTimeout\([^)]*[Pp]review/, name);
+    assert.doesNotMatch(source, /renderExpressiveCodeHost|installExpressiveCodeInteractions/, name);
+  }
 });
 
 test('comment composer Mod-Enter submits the form that currently contains the editor', async () => {

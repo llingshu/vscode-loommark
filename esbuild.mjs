@@ -1,6 +1,5 @@
 import * as esbuild from 'esbuild';
 import { writeFile } from 'node:fs/promises';
-import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
@@ -38,62 +37,17 @@ const singleInstance = [
 ];
 const alias = Object.fromEntries(singleInstance.map((name) => [name, require.resolve(name)]));
 
-// Starlight Codeblocks' render plugins are browser-capable, but their shared
-// module loader reads prebuilt client files from Node's filesystem. The Webview
-// initializes those client modules from its own bundle instead.
-const starlightBrowser = {
-  name: 'starlight-browser',
+// Core's Shirone preset (`@llingshu/loommark-core/shirone`) leaves its large libraries to the
+// host as optional peer dependencies, and imports Core's main entry by package name. Resolve
+// both from this project whichever directory Core itself lives in (a linked checkout has its
+// own node_modules and cannot see itself by name), so the bundle carries the versions pinned in
+// this package.json and one copy of Core.
+const presetPeers = {
+  name: 'shirone-preset-peers',
   setup(build) {
-    build.onResolve({ filter: /^starlight-(?:client-modules|javascript-runtime)$/ }, (args) =>
-      ({ path: args.path, namespace: 'starlight-browser' }));
-    build.onResolve({ filter: /(?:^|\/)client-modules\.ts$/ }, (args) =>
-      args.importer.includes('starlight-codeblocks') ? { path: 'client-modules', namespace: 'starlight-browser' } : undefined);
-    build.onResolve({ filter: /(?:^|\/)api-links\.ts$/ }, (args) =>
-      args.importer.endsWith('/expressive-code/code-links.ts')
-        ? { path: join(process.cwd(), 'webview/starlight-api-link-shim.js') } : undefined);
-    build.onResolve({ filter: /(?:^|\/)code-tabs\.ts$/ }, (args) =>
-      args.importer.endsWith('/expressive-code/expandable.ts')
-        ? { path: 'code-tabs-meta', namespace: 'starlight-browser' } : undefined);
-    build.onResolve({ filter: /^node:(?:crypto|path)$/ }, (args) =>
-      args.importer.includes('starlight-codeblocks') ? { path: args.path, namespace: 'starlight-browser' } : undefined);
-    build.onLoad({ filter: /.*/, namespace: 'starlight-browser' }, (args) => {
-      if (args.path === 'starlight-javascript-runtime') return {
-        contents: `export default ${JSON.stringify(readFileSync('node_modules/starlight-codeblocks/dist/runtimes/javascript.mjs', 'utf8'))};`,
-        loader: 'js',
-      };
-      if (args.path === 'starlight-client-modules') {
-        const dir = join(process.cwd(), 'node_modules/starlight-codeblocks/dist/client');
-        const files = readdirSync(dir).filter(name => /^scb-[\w-]+\.[\w-]+\.js$/.test(name));
-        return {
-          contents: `${files.map((name, index) => `import init${index} from ${JSON.stringify(join(dir, name))};`).join('\n')}
-            const clients = [${files.map((name, index) => `[${JSON.stringify(name.match(/^scb-([\w-]+)\./)[1])}, init${index}]`).join(',')}];
-            export function refreshStarlightClients() {
-              for (const [feature, init] of clients) {
-                if (document.querySelector('[data-scb-' + feature + ']')) init();
-              }
-            }`,
-          loader: 'js', resolveDir: process.cwd(),
-        };
-      }
-      if (args.path === 'client-modules') return { contents: 'export const clientJsModules = () => [];', loader: 'js' };
-      if (args.path === 'code-tabs-meta') return { contents: "export const TABS_META = 'scbTabs';", loader: 'js' };
-      if (args.path === 'node:crypto') return {
-        contents: `import sha1 from 'js-sha1';
-          export function createHash(algorithm) {
-            if (algorithm !== 'sha1') throw new Error('Unsupported hash');
-            let data = '';
-            return { update(value) { data += value; return this; }, digest(format) {
-              if (format !== 'hex') throw new Error('Unsupported digest');
-              return sha1(data);
-            } };
-          }`,
-        loader: 'js', resolveDir: process.cwd(),
-      };
-      return { contents: `export function relative(from, to) {
-        const origin = String(from).replace(/\\/$/, '') + '/';
-        return String(to).startsWith(origin) ? String(to).slice(origin.length) : String(to);
-      }`, loader: 'js' };
-    });
+    build.onResolve({ filter: /^(?:@llingshu\/loommark-core$|(?:expressive-code|@expressive-code\/[\w-]+|shiki|mermaid|@panzoom\/panzoom|@material\/material-color-utilities)(?:\/|$))/ }, (args) =>
+      args.pluginData?.presetPeer ? undefined
+        : build.resolve(args.path, { resolveDir: process.cwd(), kind: args.kind, pluginData: { presetPeer: true } }));
   },
 };
 
@@ -103,8 +57,11 @@ const coreDir = process.env.LOOMMARK_CORE_DIR;
 const coreOverride = {
   name: 'loommark-core-override',
   setup(build) {
-    const targets = { '': 'dist/index.js', '/pure': 'dist/pure.js', '/style.css': 'dist/index.css' };
-    build.onResolve({ filter: /^@llingshu\/loommark-core(?:\/pure|\/style\.css)?$/ }, (args) =>
+    const targets = {
+      '': 'dist/index.js', '/pure': 'dist/pure.js', '/style.css': 'dist/index.css',
+      '/shirone': 'dist/shirone.js', '/shirone.css': 'dist/shirone.css',
+    };
+    build.onResolve({ filter: /^@llingshu\/loommark-core(?:\/pure|\/style\.css|\/shirone|\/shirone\.css)?$/ }, (args) =>
       ({ path: join(coreDir, targets[args.path.slice('@llingshu/loommark-core'.length)]) }));
   },
 };
@@ -118,6 +75,7 @@ const builds = [
     platform: 'node',
     format: 'cjs',
     external: ['vscode'],
+    plugins: coreDir ? [coreOverride] : [],
   },
   {
     ...common,
@@ -126,7 +84,7 @@ const builds = [
     platform: 'browser',
     format: 'iife',
     alias,
-    plugins: [...(coreDir ? [coreOverride] : []), starlightBrowser],
+    plugins: [...(coreDir ? [coreOverride] : []), presetPeers],
     // The webview runs in Chromium, which always prefers woff2; drop legacy font fallbacks.
     loader: { '.woff': 'empty', '.woff2': 'dataurl', '.ttf': 'empty' },
   },
