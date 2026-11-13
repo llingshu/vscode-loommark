@@ -30,7 +30,7 @@ test('default presentation settings stay consistent in the host and Webview', as
     read('src/extension.ts'), read('webview/comment-panel.ts'), read('package.json'),
   ]);
   assert.match(host, /configuration\.get<string>\('cardMode', 'off'\)/);
-  assert.match(host, /configuration\.get<string>\('tableStyle', 'ruled'\)/);
+  assert.match(host, /configuration\.get<string>\('tableStyle', 'grid'\)/);
   assert.match(host, /configuration\.get<string>\('orderedListStyle', 'decimal'\)/);
   assert.match(panel, /cardMode: 'off'/);
   assert.equal(JSON.parse(pkg).contributes.configuration.properties['loommark.theme'].default, 'shirone-m3');

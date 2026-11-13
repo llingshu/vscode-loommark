@@ -169,7 +169,7 @@ function editorConfiguration(
     ? configuredOutline as OutlineMode
     : 'both';
   const table: TableMode = configuration.get<string>('table', 'rich') === 'source' ? 'source' : 'rich';
-  const tableStyle: TableStyle = configuration.get<string>('tableStyle', 'ruled') === 'grid' ? 'grid' : 'ruled';
+  const tableStyle: TableStyle = configuration.get<string>('tableStyle', 'grid') === 'ruled' ? 'ruled' : 'grid';
   const configuredOrderedListStyle = configuration.get<string>('orderedListStyle', 'decimal');
   const orderedListStyle: OrderedListStyle = configuredOrderedListStyle === 'decimal'
     ? 'decimal'

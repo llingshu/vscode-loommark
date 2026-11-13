@@ -222,7 +222,7 @@ editor for an individual document, or disable `loommark.openByDefault`.
 | `loommark.openByDefault` | `true` | Associate `*.md` and `*.markdown` with LoomMark at user scope. |
 | `loommark.theme` | `shirone-m3` | Select the LoomMark or Shirone M3 presentation. Existing `vscode`, `crepe`, `frame`, and `nord` values remain readable for settings compatibility. |
 | `loommark.table` | `rich` | Edit table cells in place (`rich`) or expand to Markdown source on cursor entry (`source`). |
-| `loommark.tableStyle` | `ruled` | Render tables as a bordered `grid` or a booktabs-style three-line `ruled` table. |
+| `loommark.tableStyle` | `grid` | Render tables as a bordered `grid` or a booktabs-style three-line `ruled` table. |
 | `loommark.orderedListStyle` | `decimal` | Cycle arabic/letters/roman numbering (`cycle`), or show the source marker (`source`) or hierarchical `decimal` numbering. |
 | `loommark.listGuides` | `true` | Show connector lines between nested list items and their continuation content. |
 | `loommark.cardMode` | `off` | Heading section visualization: `off`, `tint`, `accent`, or `card`. Also cycled from the editor title bar. |
@@ -349,9 +349,9 @@ GFM tables render as real `<table>` elements. `loommark.table` controls how cell
 - `source` — the whole table expands to Markdown source when the cursor enters it, matching the
   edit style used for headings and emphasis.
 
-`loommark.tableStyle` switches the visual style between a booktabs-style three-line `ruled` table
-(default; heavy top/bottom rules, a header rule, light row separators, no vertical lines) and a
-bordered `grid` — useful for reference tables like a CLI command list.
+`loommark.tableStyle` switches the visual style between a bordered `grid` (default) and a
+booktabs-style three-line `ruled` table (heavy top/bottom rules, a header rule, light row
+separators, no vertical lines).
 
 ## Images
 
