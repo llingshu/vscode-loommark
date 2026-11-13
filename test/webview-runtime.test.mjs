@@ -29,7 +29,7 @@ test('default presentation settings stay consistent in the host and Webview', as
   const [host, panel, pkg] = await Promise.all([
     read('src/extension.ts'), read('webview/comment-panel.ts'), read('package.json'),
   ]);
-  assert.match(host, /configuration\.get<string>\('cardMode', 'off'\)/);
+  assert.match(host, /configuration\.get<string>\('cardMode', 'card'\)/);
   assert.match(host, /configuration\.get<string>\('tableStyle', 'grid'\)/);
   assert.match(host, /configuration\.get<string>\('orderedListStyle', 'decimal'\)/);
   assert.match(panel, /cardMode: 'off'/);

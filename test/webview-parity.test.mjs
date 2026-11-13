@@ -115,7 +115,7 @@ test('Shirone M3 defaults use a monochrome palette without card fill', async () 
   const settings = JSON.parse(pkg).contributes.configuration.properties;
   assert.equal(settings['loommark.theme'].default, 'shirone-m3');
   assert.deepEqual(settings['loommark.cardBackgroundColors'].default, []);
-  assert.equal(settings['loommark.cardMode'].default, 'off');
+  assert.equal(settings['loommark.cardMode'].default, 'card');
   assert.equal(settings['loommark.tableStyle'].default, 'grid');
   assert.equal(settings['loommark.orderedListStyle'].default, 'decimal');
   assert.equal(settings['loommark.keyboardEditing'].default, true);

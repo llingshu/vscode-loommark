@@ -311,7 +311,7 @@
             "A colored left border bar per heading level, plus a faint background tint.",
             "Each heading's section wrapped in a bordered, rounded card, nested for sub-headings."
           ],
-          "default": "off",
+          "default": "card",
           "description": "Visually distinguish which heading a line is under. Cycle through modes from the editor title bar."
         },
         "loommark.cardBackgroundColors": {

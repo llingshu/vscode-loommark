@@ -92,7 +92,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.commands.registerCommand('loommark.toggleCardMode', async () => {
       const configuration = vscode.workspace.getConfiguration('loommark');
-      const current = configuration.get<string>('cardMode', 'off');
+      const current = configuration.get<string>('cardMode', 'card');
       const index = CARD_MODE_ORDER.indexOf(current as CardMode);
       const next = CARD_MODE_ORDER[(index < 0 ? 0 : index + 1) % CARD_MODE_ORDER.length];
       await configuration.update('cardMode', next, vscode.ConfigurationTarget.Global);
@@ -176,7 +176,7 @@ function editorConfiguration(
     : configuredOrderedListStyle === 'cycle'
       ? 'cycle'
       : 'source';
-  const configuredCardMode = configuration.get<string>('cardMode', 'off');
+  const configuredCardMode = configuration.get<string>('cardMode', 'card');
   const cardMode: CardMode = CARD_MODE_ORDER.includes(configuredCardMode as CardMode)
     ? configuredCardMode as CardMode
     : 'card';

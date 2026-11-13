@@ -225,7 +225,7 @@ editor for an individual document, or disable `loommark.openByDefault`.
 | `loommark.tableStyle` | `grid` | Render tables as a bordered `grid` or a booktabs-style three-line `ruled` table. |
 | `loommark.orderedListStyle` | `decimal` | Cycle arabic/letters/roman numbering (`cycle`), or show the source marker (`source`) or hierarchical `decimal` numbering. |
 | `loommark.listGuides` | `true` | Show connector lines between nested list items and their continuation content. |
-| `loommark.cardMode` | `off` | Heading section visualization: `off`, `tint`, `accent`, or `card`. Also cycled from the editor title bar. |
+| `loommark.cardMode` | `card` | Heading section visualization: `off`, `tint`, `accent`, or `card`. Also cycled from the editor title bar. |
 | `loommark.cardBackgroundColors` | six-hue palette | Colors to cycle per heading level for the Card background fill. Empty draws no background. |
 | `loommark.cardBorderColors` | six-hue palette | Colors to cycle per heading level for Card/accent borders and rails. Empty draws no border. |
 | `loommark.cardBackgroundStrength` | `0.06` | Amount of heading accent mixed into the translucent Card surface. |
