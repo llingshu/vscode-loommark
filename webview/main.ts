@@ -5,6 +5,8 @@ import '@fontsource/outfit/600.css';
 import '@fontsource/outfit/700.css';
 import '@fontsource/outfit/800.css';
 import '@fontsource-variable/jetbrains-mono';
+// Code comments and italic tokens need the real italic face: the Shirone styles turn off synthesized italics.
+import '@fontsource-variable/jetbrains-mono/wght-italic.css';
 import '@llingshu/loommark-core/style.css';
 import 'katex/dist/katex.min.css';
 import './vscode-theme.css';

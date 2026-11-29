@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="../dist/webview.css">
+  <title>LoomMark VS Code harness</title>
+  <style>
+    /* VS Code's default light/dark webview variables and body defaults (Default Light Modern / Dark Modern). */
+    /* VS Code's own webview default stylesheet (no html font-size; body carries the UI font). */
+    body { background-color: transparent; font-family: var(--vscode-font-family); font-weight: normal; font-size: var(--vscode-font-size); margin: 0; padding: 0 20px; }
+    body.vscode-light {
+      --vscode-font-family: system-ui, "Ubuntu", "Droid Sans", sans-serif; --vscode-font-size: 13px;
+      --vscode-editor-font-family: "Droid Sans Mono", monospace; --vscode-editor-font-size: 14px;
+      --vscode-editor-background: #ffffff; --vscode-editor-foreground: #3b3b3b;
+      --vscode-descriptionForeground: #3b3b3b; --vscode-focusBorder: #005fb8; --vscode-widget-border: #e5e5e5;
+      --vscode-textLink-foreground: #005fb8; --vscode-textCodeBlock-background: #f8f8f8;
+      --vscode-button-background: #005fb8; --vscode-button-foreground: #fff;
+      --vscode-scrollbarSlider-background: rgba(100,100,100,.4);
+      color: var(--vscode-editor-foreground); background: var(--vscode-editor-background);
+    }
+    body.vscode-dark {
+      --vscode-font-family: system-ui, "Ubuntu", "Droid Sans", sans-serif; --vscode-font-size: 13px;
+      --vscode-editor-font-family: "Droid Sans Mono", monospace; --vscode-editor-font-size: 14px;
+      --vscode-editor-background: #1f1f1f; --vscode-editor-foreground: #cccccc;
+      --vscode-descriptionForeground: #9d9d9d; --vscode-focusBorder: #0078d4; --vscode-widget-border: #313131;
+      --vscode-textLink-foreground: #4daafc; --vscode-textCodeBlock-background: #2b2b2b;
+      --vscode-button-background: #0078d4; --vscode-button-foreground: #fff;
+      --vscode-scrollbarSlider-background: rgba(121,121,121,.4);
+      color: var(--vscode-editor-foreground); background: var(--vscode-editor-background);
+    }
+  </style>
+  <script>
+    // Boots dist/webview.js with the same init message the extension sends with default settings
+    // (src/extension.ts editorConfiguration): Shirone theme, card mode, M3 neutral card frame.
+    const params = new URLSearchParams(location.search);
+    document.documentElement.dataset.harness = 'vscode';
+    window.__harnessText = null;
+    window.acquireVsCodeApi = function () {
+      return {
+        postMessage(message) {
+          if (message.type !== 'ready') return;
+          fetch(params.get('doc') || 'gallery.md').then(r => r.text()).then(text => {
+            window.dispatchEvent(new MessageEvent('message', { data: {
+              type: 'init', text, revision: 1, documentKey: 'harness',
+              resourceBase: 'https://example.invalid/doc/', wikiFiles: [],
+              syncDelay: 180, theme: 'vscode', presentationTheme: 'shirone-m3', commentShowAuthor: false,
+              outline: 'both', table: 'rich', tableStyle: 'grid', orderedListStyle: 'decimal',
+              keyboardEditing: true, listGuides: true, cardMode: params.get('mode') || 'card',
+              cardBackgroundColors: [], cardBorderColors: ['var(--outline)'],
+              cardBackgroundStrength: 0.03, cardBorderStrength: 0.88,
+              background: { enabled: false, opacity: 0.72, blur: 14, saturation: 0.7, overlay: 0.42, status: 'disabled' },
+              cardImage: { enabled: false, imageUris: [], opacity: 0.72, blur: 4, saturation: 0.75, overlay: 0.18, status: 'disabled' },
+            } }));
+          });
+        },
+        getState() { return undefined; },
+        setState() {},
+      };
+    };
+  </script>
+</head>
+<body>
+  <div id="loommark-root"></div>
+  <script>document.body.className = 'vscode-' + (new URLSearchParams(location.search).get('scheme') || 'light');</script>
+  <script src="../dist/webview.js"></script>
+</body>
+</html>
