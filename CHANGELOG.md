@@ -4,6 +4,38 @@ All notable changes to LoomMark are documented here. This project follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-11-30
+
+LoomMark Core 0.2.0 is bundled from `vendor/` (commit 7a62a20). Versions 0.5.10 and 0.5.11 were
+local test builds and were never published.
+
+### Added
+
+- Threaded comments: highlights and numbered badges in the editor, a comment sidebar with inline
+  composers (rich editors), and a native LoomMark Comments view for replies, status, colour and
+  numbering. Comments are stored in the Markdown source; changes are undoable edits.
+- Shirone presentation (now the default theme): rendered components while editing, including
+  admonitions and GitHub alerts, steps, tabs, collapse panels, field groups, file and code trees,
+  image grids, Mermaid diagrams, content notes, abbreviations and media cards.
+- Code blocks take `frame` (`none`, `code`, `terminal`, `macos`), `theme` (`shirone`,
+  `expressive-code`) and `color-scheme` (`auto`, `light`, `dark`); an open block shows the
+  settings on its fence row.
+
+### Changed
+
+- New defaults: `loommark.theme` = `shirone-m3`, `loommark.orderedListStyle` = `decimal`,
+  `loommark.keyboardEditing` = `true`, Card mode with a neutral outline and no fill.
+- `[[` completion lists Markdown notes separately (up to 20,000) so other files in a large
+  workspace no longer crowd them out, and works for a file opened without a workspace folder.
+
+### Fixed
+
+- Files with Windows (CRLF) line endings: typing no longer moves the caret to the first line and
+  edits no longer replace most of the document.
+- Opening a block keeps the rendered and source heights aligned; drag-selecting past the end of a
+  row no longer jumps back to its start.
+- Code comments and other italic code render in the real italic face.
+
 ## [0.5.9] - 2026-09-14
 
 ### Fixed

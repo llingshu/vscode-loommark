@@ -5,6 +5,10 @@
 .superpowers/**
 .devguard-owner.json
 artifacts/**
+vendor/**
+AGENTS.md
+CLAUDE.md
+.devguard.json
 docs/**
 debug/**
 image/**

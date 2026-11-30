@@ -83,7 +83,10 @@ labels, and inline or display mathematics renders in place.
 
 ## Changelog
 
-### Unreleased
+### 0.6.0
+
+See [CHANGELOG.md](CHANGELOG.md) for the full list.
+
 
 - Added reference-style Webview comment sidebar and floating thread cards with inline composers,
   filtering and thread/message controls, backed by the Core controller.
@@ -467,6 +470,11 @@ CommonMark.
 LoomMark processes documents locally inside VS Code. It includes no analytics, advertising,
 telemetry, remote document service, or background upload. External links open only after an explicit
 user action.
+
+Rendering a document loads what the document itself references: remote images (`https://` URLs),
+the repository details of a GitHub card (a request to `api.github.com`), and the cover picture of
+a YouTube card (`i.ytimg.com`). Embedded video players (YouTube, Bilibili, AcFun) load only after
+you press play. A document without such references makes no network request.
 
 ## Development
 
