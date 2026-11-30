@@ -1163,6 +1163,51 @@ function ensureTrailingSlash(uri: string): string {
   return uri.endsWith('/') ? uri : `${uri}/`;
 }
 
+const LINK_TARGET_EXCLUDE = '**/{.git,node_modules,.vscode-test}/**';
+const MARKDOWN_TARGET_LIMIT = 20000;
+const OTHER_TARGET_LIMIT = 3000;
+const LOOSE_FILE_DEPTH = 4;
+
+/** Files a link in this document can point to. Markdown notes are collected on their own so a
+ *  large workspace's scripts and assets cannot crowd them out of a shared file limit. A document
+ *  opened without a workspace folder links within its own directory tree. */
+async function collectLinkTargets(
+  document: vscode.TextDocument,
+  workspaceFolder: vscode.WorkspaceFolder | undefined,
+): Promise<vscode.Uri[]> {
+  if (workspaceFolder) {
+    const [markdown, other] = await Promise.all([
+      vscode.workspace.findFiles(new vscode.RelativePattern(workspaceFolder, '**/*.{md,markdown}'), LINK_TARGET_EXCLUDE, MARKDOWN_TARGET_LIMIT),
+      vscode.workspace.findFiles(new vscode.RelativePattern(workspaceFolder, '**/*'), LINK_TARGET_EXCLUDE, OTHER_TARGET_LIMIT),
+    ]);
+    const seen = new Set(markdown.map((uri) => uri.toString()));
+    return [...markdown, ...other.filter((uri) => !seen.has(uri.toString()))];
+  }
+  if (document.uri.scheme !== 'file') return [];
+  const found: vscode.Uri[] = [];
+  const walk = async (directory: vscode.Uri, depth: number): Promise<void> => {
+    if (found.length >= OTHER_TARGET_LIMIT) return;
+    let entries: [string, vscode.FileType][];
+    try {
+      entries = await vscode.workspace.fs.readDirectory(directory);
+    } catch {
+      return;
+    }
+    for (const [name, type] of entries) {
+      if (found.length >= OTHER_TARGET_LIMIT) return;
+      if (name === '.git' || name === 'node_modules' || name === '.vscode-test') continue;
+      const child = vscode.Uri.joinPath(directory, name);
+      if (type & vscode.FileType.Directory) {
+        if (depth < LOOSE_FILE_DEPTH) await walk(child, depth + 1);
+      } else if (type & vscode.FileType.File) {
+        found.push(child);
+      }
+    }
+  };
+  await walk(vscode.Uri.joinPath(document.uri, '..'), 0);
+  return found;
+}
+
 async function findWikiFiles(document: vscode.TextDocument): Promise<string[]> {
   const startedAt = Date.now();
   const workspaceFolder = vscode.workspace.getWorkspaceFolder(document.uri);
@@ -1170,11 +1215,7 @@ async function findWikiFiles(document: vscode.TextDocument): Promise<string[]> {
   let files = wikiFileCache.get(cacheKey);
   const cacheHit = Boolean(files);
   if (!files) {
-    files = await vscode.workspace.findFiles(
-      '**/*',
-      '**/{.git,node_modules,.vscode-test}/**',
-      3000,
-    );
+    files = await collectLinkTargets(document, workspaceFolder);
     wikiFileCache.set(cacheKey, files);
   }
   const directory = path.posix.dirname(document.uri.path);
