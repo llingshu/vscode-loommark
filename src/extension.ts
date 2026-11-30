@@ -6,13 +6,13 @@ import {
   matchCopyDestination,
   nestHeadings,
   nextAvailableFileName,
-  singleSplice,
   type HeadingTreeNode,
 } from '@llingshu/loommark-core/pure';
 import type { BackgroundConfiguration, CardImageConfiguration, HostEditorConfiguration, HostToWebview, OutlineMode, EditorTheme, PresentationTheme, TableMode, TableStyle, OrderedListStyle, CardMode, PerformanceEvent } from './protocol';
 import { CARD_MODE_ORDER, isWebviewMessage } from './protocol';
 import { CommentTreeProvider } from './comment-view';
 import { isCurrentDocumentRevision } from './comment-sync-state';
+import { editorText, editTowards } from './document-text';
 
 const viewType = 'loommark.editor';
 
@@ -424,7 +424,7 @@ class MarkdownOutlineTree implements vscode.TreeDataProvider<HeadingTreeNode>, v
   }
 
   private refresh(): void {
-    this.roots = this.document ? nestHeadings(markdownHeadings(this.document.getText())) : [];
+    this.roots = this.document ? nestHeadings(markdownHeadings(editorText(this.document))) : [];
     this.changeEmitter.fire(undefined);
   }
 }
@@ -558,7 +558,7 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
       this.recordLifecycle(documentKey, 'init-send-start', panelId);
       const delivered = await post({
         type: 'init',
-        text: document.getText(),
+        text: editorText(document),
         revision: documentRevision,
         resourceBase: ensureTrailingSlash(panel.webview.asWebviewUri(documentDirectory).toString()),
         wikiFiles: [],
@@ -666,20 +666,13 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
         return;
       }
 
-      const current = document.getText();
-      const splice = singleSplice(current, raw.text);
-      if (!splice) {
-        await post({ type: 'ack', clientRevision: raw.clientRevision, documentRevision, text: current });
+      const edit = editTowards(document, raw.text);
+      if (!edit) {
+        await post({ type: 'ack', clientRevision: raw.clientRevision, documentRevision, text: editorText(document) });
         return;
       }
 
       applyingClientEdit = true;
-      const edit = new vscode.WorkspaceEdit();
-      edit.replace(
-        document.uri,
-        new vscode.Range(document.positionAt(splice.from), document.positionAt(splice.to)),
-        splice.insert,
-      );
       let applied = false;
       let applyError: string | undefined;
       try {
@@ -696,7 +689,7 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
           type: 'ack',
           clientRevision: raw.clientRevision,
           documentRevision,
-          text: document.getText(),
+          text: editorText(document),
         });
       } else {
         const detail = applyError ?? 'VS Code rejected the document edit.';
@@ -710,7 +703,7 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
       documentRevision = event.document.version;
       this.commentTree.updateDocument(event.document);
       if (!ready || applyingClientEdit) return;
-      await post({ type: 'documentChanged', text: event.document.getText(), documentRevision });
+      await post({ type: 'documentChanged', text: editorText(event.document), documentRevision });
     });
 
     const configurationSubscription = vscode.workspace.onDidChangeConfiguration(async (event) => {
@@ -948,7 +941,7 @@ class DiscussionViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
       editorProvider.onDidChangeActiveDocument(document => { this.document = document; void this.refresh(); }),
       vscode.workspace.onDidChangeTextDocument(event => {
         if (event.document.uri.toString() !== this.document?.uri.toString() || !this.ready || this.writing) return;
-        void this.view?.webview.postMessage({ type: 'documentChanged', text: event.document.getText(), documentRevision: event.document.version } satisfies HostToWebview);
+        void this.view?.webview.postMessage({ type: 'documentChanged', text: editorText(event.document), documentRevision: event.document.version } satisfies HostToWebview);
       }),
       vscode.workspace.onDidChangeConfiguration(event => {
         if (event.affectsConfiguration('loommark') && this.document) void this.refresh();
@@ -992,7 +985,7 @@ class DiscussionViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
       localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, 'dist'), workspaceFolder?.uri ?? directory],
     };
     await this.view.webview.postMessage({
-      type: 'init', text: document.getText(), revision: document.version, documentKey: document.uri.toString(),
+      type: 'init', text: editorText(document), revision: document.version, documentKey: document.uri.toString(),
       resourceBase: ensureTrailingSlash(this.view.webview.asWebviewUri(directory).toString()),
       wikiFiles: [], ...editorConfiguration(backgroundConfigurationDefaults(), cardImageConfigurationDefaults()),
     } satisfies HostToWebview);
@@ -1029,17 +1022,15 @@ class DiscussionViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
     }
     try {
       const selection = await this.comments.requestSelection(active.panel);
-      if (selection.source !== document.getText() || raw.baseRevision !== document.version || this.document !== document) {
+      if (selection.source !== editorText(document) || raw.baseRevision !== document.version || this.document !== document) {
         throw new Error('正文已变化，请重新打开讨论后重试。');
       }
     } catch (error) {
       await this.view.webview.postMessage({ type: 'syncError', clientRevision: raw.clientRevision, error: String(error) } satisfies HostToWebview);
       return;
     }
-    const splice = singleSplice(document.getText(), raw.text);
-    if (splice) {
-      const edit = new vscode.WorkspaceEdit();
-      edit.replace(document.uri, new vscode.Range(document.positionAt(splice.from), document.positionAt(splice.to)), splice.insert);
+    const edit = editTowards(document, raw.text);
+    if (edit) {
       this.writing = true;
       try {
         if (!await vscode.workspace.applyEdit(edit)) throw new Error('VS Code rejected the comment edit.');
@@ -1048,7 +1039,7 @@ class DiscussionViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
         return;
       } finally { this.writing = false; }
     }
-    await this.view.webview.postMessage({ type: 'ack', clientRevision: raw.clientRevision, documentRevision: document.version, text: document.getText() } satisfies HostToWebview);
+    await this.view.webview.postMessage({ type: 'ack', clientRevision: raw.clientRevision, documentRevision: document.version, text: editorText(document) } satisfies HostToWebview);
   }
 
   private html(webview: vscode.Webview): string {

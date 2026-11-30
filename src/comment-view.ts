@@ -10,10 +10,10 @@ import {
   renumberComment,
   setCommentColor,
   setThreadStatus,
-  singleSplice,
   type CommentModel,
 } from '@llingshu/loommark-core/pure';
 import type { HostToWebview, WebviewToHost } from './protocol';
+import { editorText, editTowards } from './document-text';
 import { buildCommentParentMap, buildCommentTree, commentTreeContextValue, commentTreeTooltip, type CommentTreeNode } from './comment-view-model';
 
 type CommentSelection = Extract<WebviewToHost, { type: 'commentSelection' }>;
@@ -190,7 +190,7 @@ export class CommentTreeProvider implements vscode.TreeDataProvider<CommentTreeN
   }
 
   private refresh(): void {
-    this.roots = this.document ? buildCommentTree(parseComments(this.document.getText())) : [];
+    this.roots = this.document ? buildCommentTree(parseComments(editorText(this.document))) : [];
     this.parentById = buildCommentParentMap(this.roots);
     this.changeEmitter.fire(undefined);
   }
@@ -219,7 +219,7 @@ export class CommentTreeProvider implements vscode.TreeDataProvider<CommentTreeN
     const active = this.requireActive();
     if (!active) return undefined;
     const selection = await this.requestSelection(active.panel);
-    if (active.document.getText() !== selection.source) {
+    if (editorText(active.document) !== selection.source) {
       throw new Error('The Markdown changed while synchronizing the editor. Run the comment command again.');
     }
     const source = selection.source;
@@ -237,7 +237,7 @@ export class CommentTreeProvider implements vscode.TreeDataProvider<CommentTreeN
 
   private async applyThreadSource(context: ThreadContext, nextSource: string): Promise<void> {
     const current = await this.requestSelection(context.panel);
-    if (current.source !== context.source || context.document.getText() !== current.source) {
+    if (current.source !== context.source || editorText(context.document) !== current.source) {
       throw new Error('The Markdown changed while the comment command was open. Run it again.');
     }
     await this.applySource(context.document, nextSource, context.version, context.source);
@@ -264,7 +264,7 @@ export class CommentTreeProvider implements vscode.TreeDataProvider<CommentTreeN
       throw new Error('Only an orphaned thread can be reattached.');
     }
     const selection = await this.requestSelection(context.panel);
-    if (context.document.version !== context.version && context.document.getText() !== selection.source) {
+    if (context.document.version !== context.version && editorText(context.document) !== selection.source) {
       throw new Error('The Markdown changed while reading the selection. Run Attach Comment to Selection again.');
     }
     if (selection.from === selection.to) throw new Error('Select text in the paragraph that should own this comment.');
@@ -346,14 +346,11 @@ export class CommentTreeProvider implements vscode.TreeDataProvider<CommentTreeN
   }
 
   private async applySource(document: vscode.TextDocument, nextSource: string, expectedVersion: number, expectedSource: string): Promise<void> {
-    if (document.version !== expectedVersion && document.getText() !== expectedSource) {
+    if (document.version !== expectedVersion && editorText(document) !== expectedSource) {
       throw new Error('The Markdown changed before the comment edit could be applied.');
     }
-    const current = document.getText();
-    const splice = singleSplice(current, nextSource);
-    if (!splice) return;
-    const edit = new vscode.WorkspaceEdit();
-    edit.replace(document.uri, new vscode.Range(document.positionAt(splice.from), document.positionAt(splice.to)), splice.insert);
+    const edit = editTowards(document, nextSource);
+    if (!edit) return;
     if (!await vscode.workspace.applyEdit(edit)) throw new Error('VS Code rejected the Markdown edit.');
     this.updateDocument(document);
   }
