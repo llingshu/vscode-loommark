@@ -8,9 +8,14 @@ All notable changes to LoomMark are documented here. This project follows
 
 ### Fixed
 
-- A table wider than the editor column scrolls inside its own area instead of sliding under the
-  heading card's border and past the card edge.
+- Tables with long paths or identifiers in inline code wrap them instead of running past the card
+  edge and under its border; a table that is still too wide scrolls inside the card.
+- A table cell no longer starts with an empty line when its first content is inline code.
 - Ordered list numbering no longer restarts after an indented continuation paragraph.
+
+### Changed
+
+- The comments sidebar, the LoomMark Comments view and comment error messages are in English.
 
 ### Documentation
 

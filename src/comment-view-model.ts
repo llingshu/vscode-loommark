@@ -34,13 +34,13 @@ function sourcePosition(thread: CommentThread): number {
 }
 
 function threadNode(thread: CommentThread): CommentTreeNode {
-  const state = thread.status === 'resolved' ? '已解决' : '未解决';
+  const state = thread.status === 'resolved' ? 'Resolved' : 'Open';
   const quote = oneLine(thread.quote) ?? oneLine(thread.messages.find((message) => message.legacy)?.body);
   const node: CommentTreeNode = {
     id: `thread:${thread.id}`,
     kind: 'thread',
-    label: `${thread.displayNumber}. ${quote ?? `批注 ${thread.id}`}`,
-    description: [state, thread.orphan ? '未锚定' : undefined, quote].filter(Boolean).join(' · '),
+    label: `${thread.displayNumber}. ${quote ?? `Comment ${thread.id}`}`,
+    description: [state, thread.orphan ? 'Unanchored' : undefined, quote].filter(Boolean).join(' · '),
     threadId: thread.id,
     status: thread.status,
     orphan: thread.orphan,
@@ -50,7 +50,7 @@ function threadNode(thread: CommentThread): CommentTreeNode {
   const messageNodes = thread.messages.map((message, index): CommentTreeNode => ({
     id: `message:${thread.id}:${message.id}:${index}`,
     kind: 'message',
-    label: `${oneLine(message.author) ?? (message.legacy ? '旧批注' : '评论')}: ${oneLine(message.body, 90) ?? '(空评论)'}`,
+    label: `${oneLine(message.author) ?? (message.legacy ? 'Legacy comment' : 'Comment')}: ${oneLine(message.body, 90) ?? '(empty)'}`,
     description: message.at,
     threadId: thread.id,
     messageId: message.id,
@@ -86,7 +86,7 @@ function threadNode(thread: CommentThread): CommentTreeNode {
     } else {
       if (message.replyTo) {
         messageNode.orphan = true;
-        messageNode.description = `回复关系无法解析（${message.replyTo}）${message.at ? ` · ${message.at}` : ''}`;
+        messageNode.description = `Reply target not found (${message.replyTo})${message.at ? ` · ${message.at}` : ''}`;
       }
       topLevel.push(messageNode);
     }
@@ -113,7 +113,7 @@ export function buildCommentTree(model: CommentModel): CommentTreeNode[] {
     tree.push({
       id: 'diagnostics',
       kind: 'diagnostics',
-      label: `批注格式问题（${model.diagnostics.length}）`,
+      label: `Comment syntax problems (${model.diagnostics.length})`,
       children: model.diagnostics.map((diagnostic, index) => ({
         id: `diagnostic:${index}`,
         kind: 'diagnostic',

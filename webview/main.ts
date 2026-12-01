@@ -69,7 +69,7 @@ function mountNavigationButtons(outlineEnabled: boolean): void {
   const outlineButton = document.createElement('button');
   outlineButton.type = 'button';
   outlineButton.className = 'loommark-outline-native-fab';
-  outlineButton.title = '打开 VS Code 目录侧栏';
+  outlineButton.title = 'Open the VS Code outline';
   outlineButton.setAttribute('aria-label', outlineButton.title);
   outlineButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h16"/></svg>';
   outlineButton.hidden = !outlineEnabled;
@@ -77,7 +77,7 @@ function mountNavigationButtons(outlineEnabled: boolean): void {
   const discussionsButton = document.createElement('button');
   discussionsButton.type = 'button';
   discussionsButton.className = 'loommark-discussions-fab';
-  discussionsButton.title = '打开 VS Code 批注侧栏';
+  discussionsButton.title = 'Open the LoomMark Discussions view';
   discussionsButton.setAttribute('aria-label', discussionsButton.title);
   discussionsButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8 8H4l2-4.2A8 8 0 1 1 20 11.5Z"/></svg>';
   discussionsButton.addEventListener('click', () => vscode.postMessage({ type: 'openDiscussionView' }));
@@ -418,7 +418,7 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
     editor?.destroy(); editor = undefined;
     root.replaceChildren();
     const empty = document.createElement('p'); empty.className = 'lmp-empty';
-    empty.textContent = '打开 LoomMark 文档后，这里会显示完整讨论。'; root.append(empty);
+    empty.textContent = 'Open a LoomMark document to see its discussions here.'; root.append(empty);
   } else if (message.type === 'revealHeading') {
     editor?.revealHeadingByOrdinal(message.ordinal);
   } else if (message.type === 'wikiFilesChanged') {

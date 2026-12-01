@@ -59,54 +59,54 @@ try {
   check('comments view lists the model threads without touching the source');
   const card = page.locator('.lmp-rail [data-thread-id="t1"]');
 
-  await card.getByRole('button', { name: '补充一条回复', exact: true }).click();
+  await card.getByRole('button', { name: 'Add a reply', exact: true }).click();
   await typeInto(page, card, 'Reply with **bold**');
   await page.keyboard.press('Control+Enter');
   await until(page, () => window.canonicalSource.includes('Reply with **bold**'));
   await card.locator('strong').filter({ hasText: 'bold' }).first().waitFor();
   check('Ctrl+Enter submits a rich reply into the Markdown source');
 
-  await card.getByRole('button', { name: '补充一条回复', exact: true }).click();
+  await card.getByRole('button', { name: 'Add a reply', exact: true }).click();
   await typeInto(page, card, 'Button reply');
-  await card.getByRole('button', { name: '回复', exact: true }).click();
+  await card.getByRole('button', { name: 'Reply', exact: true }).click();
   await until(page, () => window.canonicalSource.includes('Button reply'));
   check('reply button submits');
 
-  await card.getByRole('button', { name: '编辑批注内容' }).filter({ hasText: 'Button reply' }).click();
+  await card.getByRole('button', { name: 'Edit comment' }).filter({ hasText: 'Button reply' }).click();
   await typeInto(page, card, 'Edited reply');
   await page.keyboard.press('Control+Enter');
   await until(page, () => window.canonicalSource.includes('Edited reply') && !window.canonicalSource.includes('Button reply'));
   check('inline edit replaces the message body');
 
-  await menu(page, card.locator('.lmp-thread-head'), '更改编号');
-  await card.getByLabel('批注编号').fill('7');
-  await card.getByRole('button', { name: '保存', exact: true }).click();
+  await menu(page, card.locator('.lmp-thread-head'), 'Change number');
+  await card.getByLabel('Comment number').fill('7');
+  await card.getByRole('button', { name: 'Save', exact: true }).click();
   await until(page, () => /number="?7/.test(window.canonicalSource));
   check('context menu renumbers the thread');
 
-  await menu(page, card.locator('.lmp-thread-head'), '更改颜色');
-  await card.getByLabel('批注颜色').fill('#7c3aed');
-  await card.getByRole('button', { name: '保存', exact: true }).click();
+  await menu(page, card.locator('.lmp-thread-head'), 'Change colour');
+  await card.getByLabel('Comment colour').fill('#7c3aed');
+  await card.getByRole('button', { name: 'Save', exact: true }).click();
   await until(page, () => window.canonicalSource.toLowerCase().includes('7c3aed'));
   check('context menu changes the thread color');
 
-  await card.getByRole('button', { name: '标记已解决', exact: true }).click();
+  await card.getByRole('button', { name: 'Mark resolved', exact: true }).click();
   await until(page, () => window.canonicalSource.includes('resolved'));
-  await page.getByText('已解决', { exact: true }).first().click();
+  await page.getByText('Resolved', { exact: true }).first().click();
   assert.equal(await page.locator('.lmp-rail .lmp-thread').count(), 1);
-  await card.getByRole('button', { name: '重新打开', exact: true }).click();
+  await card.getByRole('button', { name: 'Reopen', exact: true }).click();
   await until(page, () => !window.canonicalSource.includes('resolved'));
-  await page.getByText('全部', { exact: true }).first().click();
+  await page.getByText('All', { exact: true }).first().click();
   check('resolve, filter and reopen');
 
-  await menu(page, card.locator('.lmp-message').filter({ hasText: 'Edited reply' }), '删除此条');
-  await card.getByRole('button', { name: '确认删除', exact: true }).click();
+  await menu(page, card.locator('.lmp-message').filter({ hasText: 'Edited reply' }), 'Delete this');
+  await card.getByRole('button', { name: 'Delete', exact: true }).click();
   await until(page, () => !window.canonicalSource.includes('Edited reply'));
   check('context menu deletes one message');
 
   const other = page.locator('.lmp-rail [data-thread-id="t2"]');
-  await menu(page, other.locator('.lmp-thread-head'), '删除讨论');
-  await other.getByRole('button', { name: '确认删除', exact: true }).click();
+  await menu(page, other.locator('.lmp-thread-head'), 'Delete thread');
+  await other.getByRole('button', { name: 'Delete', exact: true }).click();
   await until(page, () => !window.canonicalSource.includes('@thread t2'));
   assert.equal(await page.locator('.lmp-rail .lmp-thread').count(), 1);
   check('context menu deletes a whole thread');
@@ -114,7 +114,7 @@ try {
   await page.screenshot({ path: output + 'view-light.png' });
 
   const remaining = () => page.locator('.lmp-rail .lmp-thread').first();
-  const openReply = () => remaining().getByRole('button', { name: '补充一条回复', exact: true }).click();
+  const openReply = () => remaining().getByRole('button', { name: 'Add a reply', exact: true }).click();
   const composerText = () => page.locator('.lmp-rail .lmp-mini-editor-host .cm-content').first().innerText();
   await openReply();
   await typeInto(page, remaining(), 'Unsent draft');
@@ -126,7 +126,7 @@ try {
   await page.locator('.lmp-rail .lmp-mini-editor-host').first().waitFor();
   assert.match(await composerText(), /Unsent draft/);
   check('unsent reply draft survives a Webview reload without being written');
-  await page.locator('.lmp-rail').getByRole('button', { name: '取消', exact: true }).click();
+  await page.locator('.lmp-rail').getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.reload();
   await remaining().waitFor();
   await openReply();
@@ -146,7 +146,7 @@ try {
   const brokenSource = 'Target<!-- @anchor t1 --><!-- @anchor t1 -->\n<!-- @comment c1 thread=t1\nNote\n-->';
   page = await view(brokenSource);
   await page.locator('.lmp-rail .lmp-thread').first().waitFor();
-  await page.getByRole('button', { name: '标记已解决', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Mark resolved', exact: true }).first().click();
   await page.locator('.lmp-error').first().waitFor();
   assert.equal(await source(page), brokenSource);
   check('format diagnostics block writes');

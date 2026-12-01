@@ -32,7 +32,7 @@ Unanchored note
   assert.equal(thread.status, 'resolved');
   assert.equal(thread.orphan, true);
   assert.equal(commentTreeContextValue(thread), 'orphanThread');
-  assert.match(thread.description, /未锚定|orphan/i);
+  assert.match(thread.description, /unanchored|orphan/i);
   assert.equal(model.diagnostics.length, 0);
 });
 

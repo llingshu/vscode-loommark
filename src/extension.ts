@@ -1017,13 +1017,13 @@ class DiscussionViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
     const active = this.comments.getActiveEditor();
     if (!active || active.document.uri.toString() !== document.uri.toString()) return;
     if (raw.baseRevision !== document.version) {
-      await this.view.webview.postMessage({ type: 'syncError', clientRevision: raw.clientRevision, error: '正文已变化，请重新打开讨论后重试。' } satisfies HostToWebview);
+      await this.view.webview.postMessage({ type: 'syncError', clientRevision: raw.clientRevision, error: 'The document has changed; reopen the discussion and try again.' } satisfies HostToWebview);
       return;
     }
     try {
       const selection = await this.comments.requestSelection(active.panel);
       if (selection.source !== editorText(document) || raw.baseRevision !== document.version || this.document !== document) {
-        throw new Error('正文已变化，请重新打开讨论后重试。');
+        throw new Error('The document has changed; reopen the discussion and try again.');
       }
     } catch (error) {
       await this.view.webview.postMessage({ type: 'syncError', clientRevision: raw.clientRevision, error: String(error) } satisfies HostToWebview);
