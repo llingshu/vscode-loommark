@@ -624,7 +624,10 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
         // Each Webview event carries the complete snapshot. Messages can cross while the
         // extension host is processing them, so an older, shorter snapshot must not replace a
         // newer one.
-        if (raw.events.length >= previous.length) {
+        const instance = (events: readonly PerformanceEvent[]) => /instance=(\w+)/.exec(events[0]?.detail ?? '')?.[1];
+        // A reopened editor is a new Webview instance with a shorter, fresh list; it replaces the
+        // old one rather than being taken for an out-of-order snapshot of it.
+        if (raw.events.length >= previous.length || instance(raw.events) !== instance(previous)) {
           this.webviewPerformanceReports.set(documentKey, raw.events.slice(-100));
         }
         return;

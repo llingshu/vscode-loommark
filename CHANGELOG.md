@@ -11,6 +11,12 @@ All notable changes to LoomMark are documented here. This project follows
 - Tables with long paths or identifiers in inline code wrap them instead of running past the card
   edge and under its border; a table that is still too wide scrolls inside the card.
 - A table cell no longer starts with an empty line when its first content is inline code.
+- Find and replace reaches tables: matches in rendered tables are highlighted, the current one is
+  marked and scrolled into view, and replace acts on it visibly.
+- The find/replace panel is no longer transparent in the Shirone presentation.
+- Tables with many columns keep readable column widths in narrow windows and scroll sideways.
+- Diagnostics: "LoomMark: Copy Editor Diagnostics" lists scrolls that happened without user input
+  and their cause; the performance report keeps the events of a reopened editor.
 - Ordered list numbering no longer restarts after an indented continuation paragraph.
 
 ### Changed
