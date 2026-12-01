@@ -7353,6 +7353,49 @@ SOFTWARE.
 The preset's other libraries (Expressive Code, Shiki, Mermaid, Panzoom, Material Color
 Utilities) are optional peer dependencies resolved from the consumer's install.
 
+## Source adapted from Shirone (in the Shirone preset)
+
+**[Shirone](https://github.com/LyraVoid/Shirone)** (MIT), the blog theme the Shirone preset is
+named after, is the source of most of the preset's look. Copied or ported into
+`src/shirone-preset/` (and so into `dist/shirone.js` / `dist/shirone.css`):
+
+- the component stylesheets in `theme/` (admonitions, steps, collapse panels, option groups,
+  fields, file and code trees, spoilers, markers, content notes, abbreviations, image grids and
+  presentations, GitHub cards, math, media cards, Mermaid), copied from Shirone's
+  `src/styles/markdown/`; `tokens.css`, `markdown-base.css` and `markdown-extend.css` ported from
+  its `variables.styl`, `markdown.css` and `markdown-extend.styl`;
+- `theme/mc-engine.js`, ported from `src/utils/mc-utils.ts` (Material dynamic colour);
+- the components' HTML structure, and the Expressive Code style overrides, language badge and copy
+  button, ported from Shirone's Markdown plugins and Expressive Code configuration.
+
+The editor integration, live-view behaviour, code block frames and everything else in this package
+are LoomMark's own.
+
+```
+MIT License
+
+Copyright (c) 2024 saicaca
+Copyright (c) 2026 matsuzaka-yuki
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Runtime dependencies, resolved from the consumer's own install (not bundled)
 
 None of the packages below have their source code copied into this package's published files —

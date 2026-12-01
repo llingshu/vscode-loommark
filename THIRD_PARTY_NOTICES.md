@@ -2,10 +2,17 @@
 
 LoomMark includes or builds on the following open-source projects:
 
-- [Milkdown](https://github.com/Milkdown/milkdown), including Crepe and Kit, licensed under the MIT
-  License.
-- [ProseMirror](https://github.com/ProseMirror), licensed under the MIT License.
-- [CodeMirror](https://github.com/codemirror), licensed under the MIT License.
+- [CodeMirror](https://github.com/codemirror) and [Lezer](https://github.com/lezer-parser), licensed
+  under the MIT License.
+- [LoomMark Core](https://github.com/llingshu/loommark-core) (MIT), bundled from `vendor/`. Its own
+  notices, including those below, are appended to THIRD_PARTY_LICENSES.txt.
+- [Shirone](https://github.com/LyraVoid/Shirone) by saicaca and matsuzaka-yuki, licensed under the
+  MIT License. The editor's Shirone presentation copies or ports Shirone's component stylesheets,
+  Material colour engine and component markup (through LoomMark Core).
+- [Expressive Code](https://expressive-code.com/) by Tibor Schiemann and contributors, and
+  [Starlight Codeblocks](https://github.com/ewels/starlight-codeblocks) by Phil Ewels, licensed under
+  the MIT License, render code blocks; [Shiki](https://shiki.style/) highlights them.
+- [Mermaid](https://mermaid.js.org/) and [KaTeX](https://katex.org/), licensed under the MIT License.
 - [esbuild](https://github.com/evanw/esbuild), used to create release bundles and licensed under the
   MIT License.
 - [Visual Studio Code Extension API typings](https://github.com/DefinitelyTyped/DefinitelyTyped),

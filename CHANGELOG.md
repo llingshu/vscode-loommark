@@ -4,6 +4,22 @@ All notable changes to LoomMark are documented here. This project follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- A table wider than the editor column scrolls inside its own area instead of sliding under the
+  heading card's border and past the card edge.
+- Ordered list numbering no longer restarts after an indented continuation paragraph.
+
+### Documentation
+
+- README screenshots retaken for 0.6 (Shirone presentation, code block frames, comment threads,
+  card modes, lists and math).
+- Acknowledgements and notices now credit Shirone (MIT), whose component styles, colour engine and
+  markup the Shirone presentation copies or adapts, and Expressive Code, Starlight Codeblocks,
+  Shiki and Mermaid. Shirone's licence text is included in THIRD_PARTY_LICENSES.txt.
+
 ## [0.6.0] - 2026-11-30
 
 LoomMark Core 0.2.0 is bundled from `vendor/` (commit 7a62a20). Versions 0.5.10 and 0.5.11 were

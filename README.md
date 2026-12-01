@@ -57,10 +57,39 @@ shared editor features and VS Code host services.
 
 ## Gallery
 
+### Rendered While You Write
+
+Containers, steps, alerts and code blocks render in place in the Shirone presentation. Click into
+any of them and its Markdown source opens where it stands; the file on disk is never rewritten.
+
+<p align="center">
+  <img src="docs/images/overview.png" alt="LoomMark rendering a tip box, numbered steps and a titled code block in place" width="760">
+</p>
+
+### Code Blocks
+
+Each fence can choose a frame (`none`, `code`, `terminal`, `macos`), a theme (`shirone`,
+`expressive-code`) and a colour scheme (`auto`, `light`, `dark`).
+
+<p align="center">
+  <img src="docs/images/code-blocks.png" alt="A titled code block with a highlighted line, a terminal window frame and a warning alert" width="760">
+</p>
+
+### Comment Threads
+
+Comments live in the Markdown source. Highlights and numbered badges mark them in the editor, and
+the LoomMark Discussions view lists the threads with their replies.
+
+<p align="center">
+  <img src="docs/images/comments.png" alt="A highlighted phrase with a numbered comment badge and its thread in the LoomMark Discussions view" width="760">
+</p>
+
 ### Nested Card Mode
 
-Heading sections can remain plain, use colored accent rails, or form nested Cards while preserving
-the exact Markdown source beneath the editor surface.
+Heading sections can remain plain, use colored accent rails, take a tint, or form nested Cards while
+preserving the exact Markdown source beneath the editor surface. (Shown with custom
+`loommark.cardBackgroundColors` and `loommark.cardBorderColors`; the Shirone default is a neutral
+outline without fill.)
 
 <p align="center">
   <img src="docs/images/card-mode-off.png" alt="LoomMark with Card Mode off" width="48%">
@@ -74,11 +103,11 @@ the exact Markdown source beneath the editor surface.
 
 ### Lists And Math
 
-Nested list guides remain visible across continuation paragraphs, ordered lists can cycle their
-labels, and inline or display mathematics renders in place.
+Nested list guides remain visible across continuation paragraphs, task items keep their state, and
+inline or display mathematics renders in place.
 
 <p align="center">
-  <img src="docs/images/lists-and-math.png" alt="LoomMark nested list guides and display mathematics" width="720">
+  <img src="docs/images/lists-and-math.png" alt="LoomMark nested list guides, display mathematics and task items" width="720">
 </p>
 
 ## Changelog
@@ -516,7 +545,15 @@ Detailed documentation:
 LoomMark is built with [CodeMirror 6](https://codemirror.net/),
 [Lezer](https://lezer.codemirror.net/), [mdast](https://github.com/syntax-tree/mdast),
 [KaTeX](https://katex.org/), and the
-[Visual Studio Code Extension API](https://code.visualstudio.com/api). See
+[Visual Studio Code Extension API](https://code.visualstudio.com/api).
+
+The Shirone presentation comes from **[Shirone](https://github.com/LyraVoid/Shirone)** by saicaca
+and matsuzaka-yuki (MIT): its component styles, Material colour engine and component markup are
+copied or adapted from that theme. Code blocks are rendered with
+**[Expressive Code](https://expressive-code.com/)** and
+**[Starlight Codeblocks](https://github.com/ewels/starlight-codeblocks)**, highlighted by
+[Shiki](https://shiki.style/); diagrams use [Mermaid](https://mermaid.js.org/). Thanks to their
+authors. See
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt)
 for dependency license information.
 
