@@ -112,6 +112,12 @@ inline or display mathematics renders in place.
 
 ## Changelog
 
+### 0.6.1
+
+- Find and replace reaches tables; the find panel is readable in the Shirone presentation.
+- Tables with code wrap inside the card; many-column tables scroll sideways.
+- Comment UI in English; Shirone credited, with its licence notice included.
+
 ### 0.6.0
 
 See [CHANGELOG.md](CHANGELOG.md) for the full list.

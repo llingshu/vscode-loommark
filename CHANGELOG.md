@@ -6,30 +6,42 @@ All notable changes to LoomMark are documented here. This project follows
 
 ## [Unreleased]
 
-### Fixed
+## [0.6.1] - 2026-12-01
 
-- Tables with long paths or identifiers in inline code wrap them instead of running past the card
-  edge and under its border; a table that is still too wide scrolls inside the card.
-- A table cell no longer starts with an empty line when its first content is inline code.
-- Find and replace reaches tables: matches in rendered tables are highlighted, the current one is
-  marked and scrolled into view, and replace acts on it visibly.
-- The find/replace panel is no longer transparent in the Shirone presentation.
-- Tables with many columns keep readable column widths in narrow windows and scroll sideways.
-- Diagnostics: "LoomMark: Copy Editor Diagnostics" lists scrolls that happened without user input
-  and their cause; the performance report keeps the events of a reopened editor.
-- Ordered list numbering no longer restarts after an indented continuation paragraph.
+### Added
+
+- Find and replace reaches tables. Rendered tables never show their Markdown source, so a match
+  inside one used to be selected but invisible; matches in table cells are now highlighted, the
+  current one is marked and scrolled into view (including sideways in a wide table), and replace
+  shows its result.
+- "LoomMark: Copy Editor Diagnostics" lists scrolls that happened without wheel, keyboard, touch or
+  mouse input, with the code that moved the view and what had focus, to diagnose a view that
+  jumps back while scrolling.
 
 ### Changed
 
-- The comments sidebar, the LoomMark Comments view and comment error messages are in English.
-
-### Documentation
-
+- The comments sidebar, floating comment cards, the LoomMark Comments view and comment error
+  messages are in English.
 - README screenshots retaken for 0.6 (Shirone presentation, code block frames, comment threads,
   card modes, lists and math).
-- Acknowledgements and notices now credit Shirone (MIT), whose component styles, colour engine and
-  markup the Shirone presentation copies or adapts, and Expressive Code, Starlight Codeblocks,
-  Shiki and Mermaid. Shirone's licence text is included in THIRD_PARTY_LICENSES.txt.
+
+### Fixed
+
+- Tables with long paths or identifiers in inline code wrap them instead of running past the card
+  edge and under its border. Columns keep a readable minimum width, so a table with many columns
+  scrolls sideways inside its card rather than collapsing to a character or two per line.
+- A table cell no longer starts with an empty line when its first content is inline code.
+- The find/replace panel is no longer transparent in the Shirone presentation (light and dark).
+- Ordered list numbering no longer restarts after an indented continuation paragraph.
+- The performance diagnostics keep the events of an editor that was closed and reopened.
+
+### Licensing
+
+- The Shirone presentation copies and adapts styles, the Material colour engine and component
+  markup from [Shirone](https://github.com/LyraVoid/Shirone) (MIT, saicaca and matsuzaka-yuki).
+  Its copyright and licence notice is now included in THIRD_PARTY_LICENSES.txt (it was missing
+  from 0.6.0), and the README credits Shirone, Expressive Code, Starlight Codeblocks, Shiki and
+  Mermaid.
 
 ## [0.6.0] - 2026-11-30
 
@@ -162,7 +174,9 @@ local test builds and were never published.
 - Fixed **Open Source Editor** after a host restart to use the actual active custom-editor tab,
   rather than a stale document URI retained from another tab.
 
-## [Unreleased]
+## [0.5.0] - 2026-07-30
+
+0.4.6, released the same day, already contained these changes; 0.5.0 pins the published Core.
 
 ### Added
 
@@ -245,6 +259,12 @@ what makes the annotation feature above possible without forking that logic.
   Shift+Enter again from a line that is already correctly indented continuation content still just
   matches that line's indent, as before — only the first break directly off a marker line needed
   the extra step in.
+- Pasting an image from the clipboard saves it to disk and inserts a Markdown image link at the
+  cursor. The destination folder reuses VS Code's own `markdown.copyFiles.destination` setting —
+  the same one the built-in Markdown editor already honors for dropped/pasted files — so existing
+  configuration applies unchanged; with nothing configured, the image saves next to the document.
+  Files are named `image.png` (or the extension matching the clipboard's image type), with `-1`,
+  `-2`, ... appended if that name is already taken.
 
 ### Fixed
 
@@ -262,18 +282,6 @@ what makes the annotation feature above possible without forking that logic.
   currently ends: a selection made within already-revealed source (to copy part of it) still
   reveals correctly, but one that extends across a still-rendered block from outside no longer
   disrupts it.
-
-### Added
-
-- Pasting an image from the clipboard saves it to disk and inserts a Markdown image link at the
-  cursor. The destination folder reuses VS Code's own `markdown.copyFiles.destination` setting —
-  the same one the built-in Markdown editor already honors for dropped/pasted files — so existing
-  configuration applies unchanged; with nothing configured, the image saves next to the document.
-  Files are named `image.png` (or the extension matching the clipboard's image type), with `-1`,
-  `-2`, ... appended if that name is already taken.
-
-### Fixed
-
 - Underscores and other emphasis punctuation inside inline (`$...$`) and display (`$$...$$`) math
   were still hidden as if they were live Markdown emphasis markers while editing the revealed raw
   math source, corrupting the visible text until the cursor left and KaTeX re-rendered it. Math
@@ -519,7 +527,21 @@ what makes the annotation feature above possible without forking that logic.
 - Configurable default-editor association and synchronization delay.
 - Source-editor command in the custom editor title bar.
 
-[Unreleased]: https://github.com/llingshu/vscode-loommark/compare/v0.4.3...HEAD
+[Unreleased]: https://github.com/llingshu/vscode-loommark/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/llingshu/vscode-loommark/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/llingshu/vscode-loommark/compare/v0.5.9...v0.6.0
+[0.5.9]: https://github.com/llingshu/vscode-loommark/compare/v0.5.8...v0.5.9
+[0.5.8]: https://github.com/llingshu/vscode-loommark/compare/v0.5.7...v0.5.8
+[0.5.7]: https://github.com/llingshu/vscode-loommark/compare/v0.5.6...v0.5.7
+[0.5.6]: https://github.com/llingshu/vscode-loommark/compare/v0.5.5...v0.5.6
+[0.5.5]: https://github.com/llingshu/vscode-loommark/compare/v0.5.4...v0.5.5
+[0.5.4]: https://github.com/llingshu/vscode-loommark/compare/v0.5.3...v0.5.4
+[0.5.3]: https://github.com/llingshu/vscode-loommark/compare/v0.5.2...v0.5.3
+[0.5.2]: https://github.com/llingshu/vscode-loommark/compare/v0.5.1...v0.5.2
+[0.5.1]: https://github.com/llingshu/vscode-loommark/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/llingshu/vscode-loommark/compare/v0.4.6...v0.5.0
+[0.4.5]: https://github.com/llingshu/vscode-loommark/compare/v0.4.4...v0.4.5
+[0.4.4]: https://github.com/llingshu/vscode-loommark/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/llingshu/vscode-loommark/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/llingshu/vscode-loommark/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/llingshu/vscode-loommark/compare/v0.4.0...v0.4.1
