@@ -13,6 +13,10 @@ All notable changes to LoomMark are documented here. This project follows
 - The performance command is renamed "LoomMark: Copy Load Timing (Performance Report)" so it is no
   longer confused with "Copy Editor Diagnostics".
 
+### Fixed
+
+- Underscores inside a word (`Y_002、Y_008`, `snake_case`) are no longer hidden as italic markers.
+
 ## [0.6.1] - 2026-12-01
 
 ### Added

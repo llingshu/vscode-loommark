@@ -496,7 +496,7 @@
     "@fontsource/outfit": "5.3.0",
     "@lezer/highlight": "^1.2.3",
     "@lezer/markdown": "^1.7.1",
-    "@llingshu/loommark-core": "file:vendor/llingshu-loommark-core-0.2.0-8777a7c.tgz",
+    "@llingshu/loommark-core": "file:vendor/llingshu-loommark-core-0.2.0-604a8e6.tgz",
     "@material/material-color-utilities": "^0.4.0",
     "@panzoom/panzoom": "^4.6.2",
     "expressive-code": "^0.44.2",
