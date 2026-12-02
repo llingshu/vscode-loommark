@@ -6,6 +6,13 @@ All notable changes to LoomMark are documented here. This project follows
 
 ## [Unreleased]
 
+### Changed
+
+- "LoomMark: Copy Editor Diagnostics" also records scrolls that move against the wheel you are
+  turning (the view pulled back while scrolling), with their cause, not only scrolls without input.
+- The performance command is renamed "LoomMark: Copy Load Timing (Performance Report)" so it is no
+  longer confused with "Copy Editor Diagnostics".
+
 ## [0.6.1] - 2026-12-01
 
 ### Added
