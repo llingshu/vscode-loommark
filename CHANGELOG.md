@@ -6,6 +6,8 @@ All notable changes to LoomMark are documented here. This project follows
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-02
+
 ### Changed
 
 - "LoomMark: Copy Editor Diagnostics" also records scrolls that move against the wheel you are
@@ -538,7 +540,8 @@ what makes the annotation feature above possible without forking that logic.
 - Configurable default-editor association and synchronization delay.
 - Source-editor command in the custom editor title bar.
 
-[Unreleased]: https://github.com/llingshu/vscode-loommark/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/llingshu/vscode-loommark/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/llingshu/vscode-loommark/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/llingshu/vscode-loommark/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/llingshu/vscode-loommark/compare/v0.5.9...v0.6.0
 [0.5.9]: https://github.com/llingshu/vscode-loommark/compare/v0.5.8...v0.5.9
