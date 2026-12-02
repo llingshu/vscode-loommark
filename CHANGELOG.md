@@ -6,6 +6,18 @@ All notable changes to LoomMark are documented here. This project follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Scrolling toward the end of a document with long tables could pull the view back against the
+  wheel. Tables the editor had not drawn yet were counted as one line tall, so the document got
+  shorter when the editor re-estimated its height and the scroll position was clamped. Tables now
+  reserve their rendered height.
+
+### Changed
+
+- "Copy Editor Diagnostics" scroll entries also record the content height before the jump and the
+  editor's line-height estimate.
+
 ## [0.6.2] - 2026-12-02
 
 ### Changed
