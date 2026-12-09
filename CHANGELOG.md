@@ -6,6 +6,11 @@ All notable changes to LoomMark are documented here. This project follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Images taller than 480px, or wider than the text column, were drawn squashed once they had
+  loaded. They keep their ratio now.
+
 ## [0.6.3] - 2026-12-02
 
 ### Fixed
