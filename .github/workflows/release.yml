@@ -4,18 +4,32 @@ on:
   push:
     tags:
       - "v*.*.*"
+  # Publishes an existing tag again, for example after a marketplace refused it. Re-run only the
+  # failed jobs instead when a run for that tag exists.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag, such as v0.6.4
+        required: true
 
 permissions:
-  contents: write
-  packages: read
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
-  publish:
+  package:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -31,22 +45,83 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Verify tag matches package version
-        run: node scripts/verify-release.mjs "$GITHUB_REF_NAME"
+        run: node scripts/verify-release.mjs "$TAG"
 
       - name: Validate and package
         run: npm run package
 
+      - name: Keep the VSIX for the publishing jobs
+        uses: actions/upload-artifact@v7
+        with:
+          name: loommark-vsix
+          path: artifacts/loommark.vsix
+          if-no-files-found: error
+
+  # The three destinations do not wait for each other: all publish the same VSIX.
+  marketplace:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # Trusted Publishing: no stored token, see docs/PUBLISHING.md
+    steps:
+      - name: Fetch the VSIX
+        uses: actions/download-artifact@v8
+        with:
+          name: loommark-vsix
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
       - name: Publish to Visual Studio Marketplace
-        run: npx --no-install vsce publish --packagePath artifacts/loommark.vsix
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath loommark.vsix
+
+  open-vsx:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch the VSIX
+        uses: actions/download-artifact@v8
+        with:
+          name: loommark-vsix
+          path: artifacts
 
       - name: Publish to Open VSX
         run: npx --no-install ovsx publish artifacts/loommark.vsix
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
 
+  github-release:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch the VSIX
+        uses: actions/download-artifact@v8
+        with:
+          name: loommark-vsix
+
       - name: Create GitHub release
-        run: gh release create "$GITHUB_REF_NAME" artifacts/loommark.vsix --generate-notes --verify-tag
+        run: gh release create "$TAG" loommark.vsix --repo "$GITHUB_REPOSITORY" --generate-notes --verify-tag
         env:
           GH_TOKEN: ${{ github.token }}

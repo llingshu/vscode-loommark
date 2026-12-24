@@ -6,7 +6,10 @@ Marketplace.
 ## One-Time Setup
 
 1. Confirm that the `llingshu` publisher exists in both the Visual Studio Marketplace and Open VSX.
-2. Add publishing tokens as the `VSCE_PAT` and `OVSX_PAT` GitHub Actions secrets.
+2. Visual Studio Marketplace: on the [publisher management page](https://marketplace.visualstudio.com/manage/publishers/llingshu),
+   open Trusted Publishing and create a policy with repository owner `llingshu`, repository
+   `vscode-loommark`, workflow `release.yml` and no environment. No token is stored.
+   Open VSX: add its token as the `OVSX_PAT` GitHub Actions secret.
 3. Enable GitHub private vulnerability reporting and Discussions for the repository.
 4. Protect the default branch and require the CI workflow.
 
@@ -31,21 +34,21 @@ Build and inspect one VSIX, then publish that exact file to both registries:
 ```bash
 npm ci
 npm run package
-VSCE_PAT="..." npm run publish:vscode
 OVSX_PAT="..." npm run publish:openvsx
 ```
 
-The equivalent direct commands are:
+The equivalent direct command is:
 
 ```bash
-vsce publish --packagePath artifacts/loommark.vsix -p "<Visual Studio Marketplace token>"
 ovsx publish artifacts/loommark.vsix -p "<Open VSX token>"
 ```
 
 Tokens supplied through environment variables are preferable to command-line arguments because
 command arguments can be retained in shell history or process listings.
 
-As of July 2026, Visual Studio Marketplace PAT publishing still works. Microsoft has announced that
-global Azure DevOps PATs will be retired on December 1, 2026; automated publishing should migrate
-to Microsoft Entra ID and `vsce publish --azure-credential` before that date. Open VSX supports
-`OVSX_PAT` and the `-p`/`--pat` option.
+Personal access tokens for the Visual Studio Marketplace are retired. The release workflow uses
+Trusted Publishing (`vsce publish --oidc`, vsce 4 or later). Without the workflow, upload the VSIX by
+hand on the publisher management page. Open VSX supports `OVSX_PAT` and the `-p`/`--pat` option.
+
+If one destination refuses a release, the others are still published. Re-run the failed job, or
+start the Release workflow by hand with the tag.
