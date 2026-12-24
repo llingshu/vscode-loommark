@@ -6,6 +6,20 @@ All notable changes to LoomMark are documented here. This project follows
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-24
+
+### Fixed
+
+- Pictures larger than the text column or taller than 480 px were stretched to the full width of the
+  editor. They keep their ratio now, at every window width.
+- The up and down keys, with and without Shift, move by one row as it is displayed. In wrapped
+  paragraphs next to headings, lists, quotes, tables, code and components they used to skip the
+  remaining rows. Down on the last row of a table, and up on the first, go on into the text.
+- Below heading cards, clicks and the arrow keys no longer drift off the line they aim at.
+- Inserting, moving or removing a table row or column while editing a cell that contains `\|` no
+  longer breaks the table.
+- A heading inside a `:::` container no longer opens a heading card of its own inside the container.
+
 ## [0.6.3] - 2026-12-02
 
 ### Fixed
@@ -554,7 +568,8 @@ what makes the annotation feature above possible without forking that logic.
 - Configurable default-editor association and synchronization delay.
 - Source-editor command in the custom editor title bar.
 
-[Unreleased]: https://github.com/llingshu/vscode-loommark/compare/v0.6.3...HEAD
+[Unreleased]: https://github.com/llingshu/vscode-loommark/compare/v0.6.4...HEAD
+[0.6.4]: https://github.com/llingshu/vscode-loommark/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/llingshu/vscode-loommark/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/llingshu/vscode-loommark/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/llingshu/vscode-loommark/compare/v0.6.0...v0.6.1

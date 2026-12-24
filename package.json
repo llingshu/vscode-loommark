@@ -2,7 +2,7 @@
   "name": "loommark",
   "displayName": "LoomMark",
   "description": "A source-backed, live-rendering WYSIWYG Markdown editor for VS Code.",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "publisher": "llingshu",
   "license": "MIT",
   "icon": "assets/icon.png",
@@ -327,7 +327,9 @@
           "items": {
             "type": "string"
           },
-          "default": ["var(--outline)"],
+          "default": [
+            "var(--outline)"
+          ],
           "description": "Card and accent border colors by heading level. Shirone M3 uses a neutral outline; LoomMark uses colored accents. Set to an empty array to draw no border."
         },
         "loommark.cardBackgroundStrength": {
@@ -496,7 +498,7 @@
     "@fontsource/outfit": "5.3.0",
     "@lezer/highlight": "^1.2.3",
     "@lezer/markdown": "^1.7.1",
-    "@llingshu/loommark-core": "file:vendor/llingshu-loommark-core-0.2.0-5a46f38.tgz",
+    "@llingshu/loommark-core": "file:vendor/llingshu-loommark-core-0.2.0-3587257.tgz",
     "@material/material-color-utilities": "^0.4.0",
     "@panzoom/panzoom": "^4.6.2",
     "expressive-code": "^0.44.2",
