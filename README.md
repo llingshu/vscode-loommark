@@ -12,6 +12,12 @@ LoomMark does not parse a document into a rich-text model and serialize the whol
 Markdown. Visual features are CodeMirror decorations layered over the original text. Opening a
 file must not format, normalize, escape, or otherwise rewrite it.
 
+https://github.com/user-attachments/assets/26e0ca14-5470-4e28-aa69-44c2ecf2561f
+
+<p align="center">
+  <sub>LoomMark in 48 seconds. Made with <a href="https://github.com/Vincentwei1021/video-shotcraft">video-shotcraft</a>. Music: “Cat Walk” by Arulo (Mixkit).</sub>
+</p>
+
 ## Highlights
 
 - Continuous editing with normal cursor movement, selection, undo, IME composition, and fast input.
