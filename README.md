@@ -15,7 +15,7 @@ file must not format, normalize, escape, or otherwise rewrite it.
 https://github.com/user-attachments/assets/746d7835-c4d7-4b0a-904d-922107b36ee0
 
 <p align="center">
-  <sub>LoomMark in 48 seconds (<a href="https://github.com/llingshu/vscode-loommark/releases/download/v0.6.3/loommark-promo.mp4">download, 17 MB</a>). Made with <a href="https://github.com/Vincentwei1021/video-shotcraft">video-shotcraft</a>. Music: “Cat Walk” by Arulo (Mixkit).</sub>
+  <sub>LoomMark in 48 seconds. Made with <a href="https://github.com/Vincentwei1021/video-shotcraft">video-shotcraft</a>. Music: “Cat Walk” by Arulo (Mixkit).</sub>
 </p>
 
 ## Highlights
