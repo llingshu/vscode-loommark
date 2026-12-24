@@ -17,7 +17,7 @@ file must not format, normalize, escape, or otherwise rewrite it.
 </p>
 
 <p align="center">
-  <sub>48-second film (MP4, 17 MB). Made with <a href="https://github.com/Vincentwei1021/video-shotcraft">video-shotcraft</a>. Music: “Cat Walk” by Arulo (Mixkit).</sub>
+  <sub>48-second film, downloads as MP4 (17 MB). Made with <a href="https://github.com/Vincentwei1021/video-shotcraft">video-shotcraft</a>. Music: “Cat Walk” by Arulo (Mixkit).</sub>
 </p>
 
 ## Highlights
