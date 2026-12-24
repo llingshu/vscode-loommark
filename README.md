@@ -12,12 +12,10 @@ LoomMark does not parse a document into a rich-text model and serialize the whol
 Markdown. Visual features are CodeMirror decorations layered over the original text. Opening a
 file must not format, normalize, escape, or otherwise rewrite it.
 
-<p align="center">
-  <a href="https://github.com/llingshu/vscode-loommark/releases/download/v0.6.3/loommark-promo.mp4"><img src="docs/images/film-cover.png" alt="LoomMark film, 48 seconds: typing, source view, heading cards, rendered blocks and comments" width="760"></a>
-</p>
+https://github.com/user-attachments/assets/746d7835-c4d7-4b0a-904d-922107b36ee0
 
 <p align="center">
-  <sub>48-second film, downloads as MP4 (17 MB). Made with <a href="https://github.com/Vincentwei1021/video-shotcraft">video-shotcraft</a>. Music: “Cat Walk” by Arulo (Mixkit).</sub>
+  <sub>LoomMark in 48 seconds (<a href="https://github.com/llingshu/vscode-loommark/releases/download/v0.6.3/loommark-promo.mp4">download, 17 MB</a>). Made with <a href="https://github.com/Vincentwei1021/video-shotcraft">video-shotcraft</a>. Music: “Cat Walk” by Arulo (Mixkit).</sub>
 </p>
 
 ## Highlights
