@@ -12,7 +12,9 @@ import 'katex/dist/katex.min.css';
 import './vscode-theme.css';
 import type { HostEditorConfiguration, HostToWebview, PerformanceEvent, PresentationTheme, WebviewToHost } from '../src/protocol';
 import { CommentSyncState } from '../src/comment-sync-state';
+import { EditQueue } from '../src/edit-queue';
 import { CommentPanel, type CommentPanelState } from './comment-panel';
+import { hostChangeHistory, installHistoryKeys } from './undo';
 import { applyShironePresentation, createWysiwygExtension, enhanceCodeBlocks } from './wysiwyg';
 
 declare function acquireVsCodeApi<State>(): {
@@ -137,7 +139,7 @@ function layoutDiagnostics(): Record<string, unknown> {
 }
 let commentSync = new CommentSyncState();
 let pendingCommentSelections = new Map<number, true>();
-let applyingHostSnapshot = false;
+let applyingHostSnapshot: { undoable: boolean } | undefined;
 let nextPasteRequestId = 1;
 const pendingPasteRequests = new Map<number, (result: PasteImageResult) => void>();
 let pendingLinkRequest: ((result: LinkOpenResult) => void) | undefined;
@@ -145,6 +147,16 @@ let initialized = false;
 let connected = false;
 let initialConnectionTimeout: number | undefined;
 const syncTimeouts = new Map<number, number>();
+const createEditQueue = () => new EditQueue(({ text, baseRevision, clientRevision }) => {
+  vscode.postMessage({ type: 'edit', text, baseRevision, clientRevision });
+  clearSyncTimeout(clientRevision);
+  syncTimeouts.set(clientRevision, window.setTimeout(() => {
+    syncTimeouts.delete(clientRevision);
+    showConnectionWarning();
+    edits.release(clientRevision);
+  }, 8000));
+});
+let edits = createEditQueue();
 const connectionWarningMessage = document.createElement('p');
 const defaultConnectionWarning = 'LoomMark lost its connection to VS Code. The text visible here may exist only in this editor and is not confirmed on disk.';
 
@@ -302,6 +314,7 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
     clearAllSyncTimeouts();
     pendingCommentSelections.clear();
     commentSync = new CommentSyncState();
+    edits = createEditQueue();
     initialized = true;
     if (!switchedSidebarDocument) commentPanelState = commentPanel?.getDraftState() ?? commentPanelState;
     commentPanel?.destroy();
@@ -318,12 +331,7 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
       initialViewport: savedState?.viewport,
       onSync(text, baseRevision, clientRevision) {
         commentSync.beginSync(clientRevision);
-        vscode.postMessage({ type: 'edit', text, baseRevision, clientRevision });
-        clearSyncTimeout(clientRevision);
-        syncTimeouts.set(clientRevision, window.setTimeout(() => {
-          syncTimeouts.delete(clientRevision);
-          showConnectionWarning();
-        }, 8000));
+        edits.submit({ text, baseRevision, clientRevision });
       },
       onPasteImage(data, mimeType) {
         return new Promise((resolve) => {
@@ -349,6 +357,7 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
       },
       extensions: [
         createWysiwygExtension(),
+        hostChangeHistory(() => applyingHostSnapshot),
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !applyingHostSnapshot) commentSync.markLocalChange();
         }),
@@ -385,23 +394,27 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
   } else if (message.type === 'ack') {
     clearSyncTimeout(message.clientRevision);
     hideConnectionWarning();
-    applyingHostSnapshot = true;
+    const { settled, baseRevision } = edits.acknowledge(message, editor?.getText() ?? message.text);
+    applyingHostSnapshot = { undoable: false };
     try {
-      editor?.acknowledgeSync(message.clientRevision, message.documentRevision, message.text);
+      for (const clientRevision of settled) {
+        editor?.acknowledgeSync(clientRevision, baseRevision, message.text);
+        commentSync.acknowledge(clientRevision);
+      }
     } finally {
-      applyingHostSnapshot = false;
+      applyingHostSnapshot = undefined;
     }
-    commentSync.acknowledge(message.clientRevision);
     resolveCommentSelections();
   } else if (message.type === 'syncError') {
     clearSyncTimeout(message.clientRevision);
     showConnectionWarning(`VS Code rejected this edit: ${message.error} The visible text is not confirmed on disk.`);
+    edits.release(message.clientRevision);
   } else if (message.type === 'documentChanged') {
-    applyingHostSnapshot = true;
+    applyingHostSnapshot = { undoable: message.undoable ?? false };
     try {
       editor?.setText(message.text, message.documentRevision);
     } finally {
-      applyingHostSnapshot = false;
+      applyingHostSnapshot = undefined;
     }
   } else if (message.type === 'sidebarSelection') {
     const resolve = sidebarSelections.get(message.requestId);
@@ -447,6 +460,14 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
     const report = JSON.stringify({ core: editor?.getDiagnosticsReport(), layout: layoutDiagnostics() }, null, 2);
     vscode.postMessage({ type: 'diagnostics', report });
   }
+});
+
+installHistoryKeys({
+  document,
+  mac: /Mac|iPhone|iPad/.test(navigator.platform),
+  // The comments view does not show its document editor; only its input fields take undo there.
+  getView: () => (sidebarMode ? undefined : editor?.comments?.getView()),
+  isDocumentEditor: (target) => target !== null && editor?.comments?.getView()?.contentDOM === target,
 });
 
 window.addEventListener('focus', () => {

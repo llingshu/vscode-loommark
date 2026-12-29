@@ -112,6 +112,29 @@ Each pending client revision records the local generation at send time. An ackno
 correct local text when no newer local generation exists. This prevents stale acknowledgements from
 moving the cursor or deleting rapid input.
 
+Edits leave the Webview one at a time ([`src/edit-queue.ts`](../src/edit-queue.ts)). A snapshot taken
+before the previous acknowledgement waits, and is sent with the revision that acknowledgement
+reports. If the acknowledged text differs from what was sent, something else changed the document
+meanwhile; newer local typing then keeps its old base revision so that the host's stale check still
+protects that change.
+
+### Undo And Redo
+
+CodeMirror's history and VS Code's history for the `TextDocument` both exist, so every key press must
+reach exactly one of them ([`webview/undo.ts`](../webview/undo.ts)). VS Code listens for keys on the
+Webview's window and runs its own undo even for a key CodeMirror has handled; the document revision
+then moves before the editor's own change is sent, and the host rejects that change.
+
+- The editor's history owns the keys. They are stopped before they reach the window.
+- An editor without any history (just opened, or rebuilt after its tab was hidden) lets the key
+  through, and VS Code undoes the earlier edits.
+- Text arriving from VS Code is kept out of the editor's history, so undo never reverts another
+  program's change. Comment edits from the Discussions view are the user's own and stay undoable.
+- Table cells and input fields use the browser's history for that field.
+
+To VS Code, an undo in the editor is an ordinary edit. **Edit > Undo** in the menu works on VS Code's
+history, so after an undo by key it first takes that undo back.
+
 ### External Changes
 
 The host forwards `onDidChangeTextDocument` events as `documentChanged` unless the event belongs to

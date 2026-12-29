@@ -1,0 +1,9 @@
+{
+  "name": "loommark-undo-probe",
+  "publisher": "loommark-test",
+  "version": "0.0.1",
+  "private": true,
+  "engines": { "vscode": "^1.95.0" },
+  "main": "./main.js",
+  "activationEvents": ["*"]
+}

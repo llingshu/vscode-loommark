@@ -25,7 +25,8 @@ export type HostToWebview =
   | ({ type: 'configuration' } & HostEditorConfiguration)
   | { type: 'ack'; clientRevision: number; documentRevision: number; text: string }
   | { type: 'syncError'; clientRevision: number; error: string }
-  | { type: 'documentChanged'; text: string; documentRevision: number }
+  /** `undoable`: the user's own edit from the comments view, which undo in the editor may take back. */
+  | { type: 'documentChanged'; text: string; documentRevision: number; undoable?: boolean }
   | { type: 'revealHeading'; ordinal: number }
   | { type: 'requestCommentSelection'; requestId: number }
   | { type: 'cancelCommentSelection'; requestId: number }

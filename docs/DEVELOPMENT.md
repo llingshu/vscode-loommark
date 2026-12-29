@@ -113,6 +113,17 @@ At minimum, manually test:
 Automated tests should prioritize source invariants and range logic. Visual behavior should be
 validated in the Extension Development Host and documented with screenshots when changed.
 
+Undo, redo and the order of edits depend on how VS Code itself forwards keys, so they are tested in a
+real desktop VS Code with `playwright-core` (not a dependency of this repository):
+
+```bash
+npm run build
+CODE_BIN=/path/to/code PLAYWRIGHT_MODULE=/path/to/playwright-core xvfb-run -a node test/vscode/undo.mjs
+```
+
+`TRACE=1` prints the keys, messages and document versions of a failing scenario. `EXTENSION_DIR`
+points the same scenarios at another build, such as an unpacked VSIX.
+
 ## Dependency And License Updates
 
 Production bundles include browser dependencies. After dependency changes run:

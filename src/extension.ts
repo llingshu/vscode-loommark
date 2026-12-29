@@ -706,7 +706,12 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
       documentRevision = event.document.version;
       this.commentTree.updateDocument(event.document);
       if (!ready || applyingClientEdit) return;
-      await post({ type: 'documentChanged', text: editorText(event.document), documentRevision });
+      await post({
+        type: 'documentChanged',
+        text: editorText(event.document),
+        documentRevision,
+        undoable: this.discussionView?.isWriting(event.document) ?? false,
+      });
     });
 
     const configurationSubscription = vscode.workspace.onDidChangeConfiguration(async (event) => {
@@ -951,6 +956,11 @@ class DiscussionViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
       }),
     ];
     this.document = comments.getActiveEditor()?.document;
+  }
+
+  /** True while a comment edit from this view is being written to `document`. */
+  isWriting(document: vscode.TextDocument): boolean {
+    return this.writing && document.uri.toString() === this.document?.uri.toString();
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {
