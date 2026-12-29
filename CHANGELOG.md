@@ -6,6 +6,8 @@ All notable changes to LoomMark are documented here. This project follows
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-29
+
 ### Fixed
 
 - Undo and redo no longer end in "Markdown has not been saved". VS Code ran its own undo for the key
@@ -581,7 +583,8 @@ what makes the annotation feature above possible without forking that logic.
 - Configurable default-editor association and synchronization delay.
 - Source-editor command in the custom editor title bar.
 
-[Unreleased]: https://github.com/llingshu/vscode-loommark/compare/v0.6.4...HEAD
+[Unreleased]: https://github.com/llingshu/vscode-loommark/compare/v0.6.5...HEAD
+[0.6.5]: https://github.com/llingshu/vscode-loommark/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/llingshu/vscode-loommark/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/llingshu/vscode-loommark/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/llingshu/vscode-loommark/compare/v0.6.1...v0.6.2
