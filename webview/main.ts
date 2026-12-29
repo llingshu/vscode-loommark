@@ -10,11 +10,11 @@ import '@fontsource-variable/jetbrains-mono/wght-italic.css';
 import '@llingshu/loommark-core/style.css';
 import 'katex/dist/katex.min.css';
 import './vscode-theme.css';
-import type { HostEditorConfiguration, HostToWebview, PerformanceEvent, PresentationTheme, WebviewToHost } from '../src/protocol';
+import type { HistoryCommand, HostEditorConfiguration, HostToWebview, PerformanceEvent, PresentationTheme, WebviewToHost } from '../src/protocol';
 import { CommentSyncState } from '../src/comment-sync-state';
 import { EditQueue } from '../src/edit-queue';
 import { CommentPanel, type CommentPanelState } from './comment-panel';
-import { hostChangeHistory, installHistoryKeys } from './undo';
+import { type HostChange, installHistoryKeys, StepHistory } from './undo';
 import { applyShironePresentation, createWysiwygExtension, enhanceCodeBlocks } from './wysiwyg';
 
 declare function acquireVsCodeApi<State>(): {
@@ -139,7 +139,7 @@ function layoutDiagnostics(): Record<string, unknown> {
 }
 let commentSync = new CommentSyncState();
 let pendingCommentSelections = new Map<number, true>();
-let applyingHostSnapshot: { undoable: boolean } | undefined;
+let applyingHostSnapshot: HostChange | undefined;
 let nextPasteRequestId = 1;
 const pendingPasteRequests = new Map<number, (result: PasteImageResult) => void>();
 let pendingLinkRequest: ((result: LinkOpenResult) => void) | undefined;
@@ -147,16 +147,52 @@ let initialized = false;
 let connected = false;
 let initialConnectionTimeout: number | undefined;
 const syncTimeouts = new Map<number, number>();
-const createEditQueue = () => new EditQueue(({ text, baseRevision, clientRevision }) => {
-  vscode.postMessage({ type: 'edit', text, baseRevision, clientRevision });
+const createEditQueue = () => new EditQueue(({ text, baseRevision, clientRevision, steps }) => {
+  vscode.postMessage({ type: 'edit', text, baseRevision, clientRevision, steps });
   clearSyncTimeout(clientRevision);
   syncTimeouts.set(clientRevision, window.setTimeout(() => {
     syncTimeouts.delete(clientRevision);
     showConnectionWarning();
     edits.release(clientRevision);
+    history.forget();
   }, 8000));
 });
 let edits = createEditQueue();
+let history = new StepHistory();
+let documentRevision = 0;
+/** Requests to VS Code that Core did not start count down from -1, apart from Core's revisions. */
+let nextRequestRevision = -1;
+
+/**
+ * Takes text from VS Code into the editor. Core leaves it out while local changes are unsent.
+ * `reveal`: it is the result of an undo or redo, so go to the place that changed.
+ */
+function takeHostText(source: HostChange, reveal: boolean, take: () => void): void {
+  const before = editor?.getText();
+  applyingHostSnapshot = source;
+  try {
+    take();
+  } finally {
+    applyingHostSnapshot = undefined;
+  }
+  const view = editor?.comments?.getView();
+  if (reveal && view && editor?.getText() !== before) history.showHostChange(view);
+}
+
+function runHistoryCommand(command: HistoryCommand): boolean {
+  // The comments view does not show its document editor; the key belongs to VS Code there.
+  const view = sidebarMode ? undefined : editor?.comments?.getView();
+  if (!view) return false;
+  if (!history.run(command, view)) {
+    edits.submit({
+      text: view.state.doc.toString(),
+      baseRevision: documentRevision,
+      clientRevision: nextRequestRevision--,
+      steps: [{ command }],
+    });
+  }
+  return true;
+}
 const connectionWarningMessage = document.createElement('p');
 const defaultConnectionWarning = 'LoomMark lost its connection to VS Code. The text visible here may exist only in this editor and is not confirmed on disk.';
 
@@ -315,6 +351,8 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
     pendingCommentSelections.clear();
     commentSync = new CommentSyncState();
     edits = createEditQueue();
+    history = new StepHistory();
+    documentRevision = message.revision;
     initialized = true;
     if (!switchedSidebarDocument) commentPanelState = commentPanel?.getDraftState() ?? commentPanelState;
     commentPanel?.destroy();
@@ -331,7 +369,8 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
       initialViewport: savedState?.viewport,
       onSync(text, baseRevision, clientRevision) {
         commentSync.beginSync(clientRevision);
-        edits.submit({ text, baseRevision, clientRevision });
+        const doc = editor?.comments?.getView()?.state.doc;
+        edits.submit({ text, baseRevision, clientRevision, steps: doc ? history.take(doc) : [{ text }] });
       },
       onPasteImage(data, mimeType) {
         return new Promise((resolve) => {
@@ -357,9 +396,9 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
       },
       extensions: [
         createWysiwygExtension(),
-        hostChangeHistory(() => applyingHostSnapshot),
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !applyingHostSnapshot) commentSync.markLocalChange();
+          history.record(update, applyingHostSnapshot);
         }),
       ],
     });
@@ -395,27 +434,24 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
     clearSyncTimeout(message.clientRevision);
     hideConnectionWarning();
     const { settled, baseRevision } = edits.acknowledge(message, editor?.getText() ?? message.text);
-    applyingHostSnapshot = { undoable: false };
-    try {
+    documentRevision = baseRevision;
+    takeHostText('sync', message.clientRevision < 0, () => {
       for (const clientRevision of settled) {
         editor?.acknowledgeSync(clientRevision, baseRevision, message.text);
         commentSync.acknowledge(clientRevision);
       }
-    } finally {
-      applyingHostSnapshot = undefined;
-    }
+      // Core does not know the requests it did not start, so it has not taken their result.
+      if (message.clientRevision < 0) editor?.setText(message.text, baseRevision);
+    });
     resolveCommentSelections();
   } else if (message.type === 'syncError') {
     clearSyncTimeout(message.clientRevision);
     showConnectionWarning(`VS Code rejected this edit: ${message.error} The visible text is not confirmed on disk.`);
     edits.release(message.clientRevision);
+    history.forget();
   } else if (message.type === 'documentChanged') {
-    applyingHostSnapshot = { undoable: message.undoable ?? false };
-    try {
-      editor?.setText(message.text, message.documentRevision);
-    } finally {
-      applyingHostSnapshot = undefined;
-    }
+    takeHostText(message.command ?? 'edit', message.command !== undefined, () => editor?.setText(message.text, message.documentRevision));
+    if (editor?.getText() === message.text) documentRevision = message.documentRevision;
   } else if (message.type === 'sidebarSelection') {
     const resolve = sidebarSelections.get(message.requestId);
     sidebarSelections.delete(message.requestId);
@@ -465,8 +501,7 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
 installHistoryKeys({
   document,
   mac: /Mac|iPhone|iPad/.test(navigator.platform),
-  // The comments view does not show its document editor; only its input fields take undo there.
-  getView: () => (sidebarMode ? undefined : editor?.comments?.getView()),
+  run: runHistoryCommand,
   isDocumentEditor: (target) => target !== null && editor?.comments?.getView()?.contentDOM === target,
 });
 

@@ -1,12 +1,14 @@
-export type QueuedEdit = { text: string; baseRevision: number; clientRevision: number };
+import type { EditStep } from './protocol';
+
+export type QueuedEdit = { text: string; baseRevision: number; clientRevision: number; steps: EditStep[] };
 
 /**
  * Sends Webview edits to the host one at a time.
  *
- * Every edit is a full snapshot based on a document revision. A second edit sent before the first is
- * acknowledged still names the revision the first one has already replaced, so the host would refuse
- * it as stale. The newest edit therefore waits here and leaves with the revision its predecessor
- * produced.
+ * Every edit is based on a document revision. A second edit sent before the first is acknowledged
+ * still names the revision the first one has already replaced, so the host would refuse it as stale.
+ * Later edits therefore wait here, merged into one that keeps all their steps, and leave with the
+ * revision their predecessor produced.
  */
 export class EditQueue {
   private inFlight: QueuedEdit | undefined;
@@ -20,36 +22,40 @@ export class EditQueue {
 
   submit(edit: QueuedEdit): void {
     this.unsettled.push(edit.clientRevision);
-    if (this.inFlight) this.waiting = edit;
-    else this.dispatch(edit);
+    if (!this.inFlight) this.dispatch(edit);
+    else this.waiting = this.waiting ? { ...edit, steps: [...this.waiting.steps, ...edit.steps] } : edit;
   }
 
   /**
    * Records an acknowledgement and sends the waiting edit. Returns the client revisions it settles
-   * (snapshots are cumulative, so earlier ones that were never sent or failed are included) and the
-   * document revision the editor may base its next edit on.
+   * (texts are cumulative, so earlier ones that were merged or failed are included) and the document
+   * revision the editor may base its next edit on.
    *
-   * When the host's text is not what was sent, something else changed the document meanwhile. An
-   * editor that already holds newer typing cannot take that text in, so it keeps the old base and
-   * the host's stale check goes on protecting the other change.
+   * When something else changed the document meanwhile, an editor that already holds newer typing
+   * cannot take that text in. It keeps the old base, and the host's stale check goes on protecting
+   * the other change. The result of an undo VS Code ran is not such a change: `foreign` tells.
    */
   acknowledge(
-    ack: { clientRevision: number; documentRevision: number; text: string },
+    ack: { clientRevision: number; documentRevision: number; text: string; foreign?: boolean },
     editorText: string,
   ): { settled: number[]; baseRevision: number } {
-    const settled = this.unsettled.filter((revision) => revision <= ack.clientRevision);
-    this.unsettled = this.unsettled.filter((revision) => revision > ack.clientRevision);
+    const settled = this.unsettled.splice(0, this.unsettled.indexOf(ack.clientRevision) + 1);
     const sent = this.inFlight;
     if (sent?.clientRevision !== ack.clientRevision) return { settled, baseRevision: ack.documentRevision };
-    const diverged = ack.text !== sent.text && editorText !== sent.text;
-    const baseRevision = diverged ? sent.baseRevision : ack.documentRevision;
+    const changed = sent.steps.some((step) => step.command) ? ack.foreign : ack.text !== sent.text;
+    const baseRevision = changed && editorText !== sent.text ? sent.baseRevision : ack.documentRevision;
     this.sendWaiting(baseRevision);
     return { settled, baseRevision };
   }
 
-  /** The host refused this edit or never answered: stop waiting for it. */
+  /**
+   * The host refused this edit or never answered: stop waiting for it. The steps of the next edit
+   * counted on it, so that one carries only its text.
+   */
   release(clientRevision: number): void {
-    if (this.inFlight?.clientRevision === clientRevision) this.sendWaiting(this.inFlight.baseRevision);
+    if (this.inFlight?.clientRevision !== clientRevision) return;
+    if (this.waiting) this.waiting.steps = [{ text: this.waiting.text }];
+    this.sendWaiting(this.inFlight.baseRevision);
   }
 
   private sendWaiting(baseRevision: number): void {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EditQueue } from '../src/edit-queue.ts';
 
-const edit = (clientRevision, text, baseRevision = 5) => ({ clientRevision, text, baseRevision });
+const edit = (clientRevision, text, baseRevision = 5) => ({ clientRevision, text, baseRevision, steps: [{ text }] });
 function queue() {
   const sent = [];
   return { sent, edits: new EditQueue((next) => sent.push(next)) };
@@ -17,11 +17,12 @@ test('an edit made before the acknowledgement waits and leaves with the new docu
   assert.deepEqual(sent.slice(1), [edit(2, 'ab', 6)]);
 });
 
-test('only the newest waiting snapshot is sent, and its acknowledgement settles the skipped ones', () => {
+test('waiting edits leave as one that keeps every step, and its acknowledgement settles them all', () => {
   const { sent, edits } = queue();
   for (const [revision, text] of [[1, 'a'], [2, 'ab'], [3, 'abc']]) edits.submit(edit(revision, text));
   edits.acknowledge({ clientRevision: 1, documentRevision: 6, text: 'a' }, 'abc');
   assert.deepEqual(sent.map(({ clientRevision }) => clientRevision), [1, 3]);
+  assert.deepEqual(sent[1].steps, [{ text: 'ab' }, { text: 'abc' }]);
   assert.deepEqual(edits.acknowledge({ clientRevision: 3, documentRevision: 7, text: 'abc' }, 'abc').settled, [2, 3]);
 });
 
@@ -49,4 +50,21 @@ test('a refused or unanswered edit does not hold back later ones, nor gain a new
   edits.release(1);
   assert.equal(sent.length, 2);
   assert.deepEqual(edits.acknowledge({ clientRevision: 2, documentRevision: 6, text: 'ab' }, 'ab').settled, [1, 2]);
+});
+
+test('after a refused edit the next one carries its text, not an undo that counted on the refused one', () => {
+  const { sent, edits } = queue();
+  edits.submit(edit(1, 'ab'));
+  edits.submit({ ...edit(2, 'a'), steps: [{ command: 'undo', text: 'a' }] });
+  edits.release(1);
+  assert.deepEqual(sent[1].steps, [{ text: 'a' }]);
+});
+
+test("the result of VS Code's own undo does not count as another program's change", () => {
+  for (const [foreign, base] of [[false, 6], [true, 5]]) {
+    const { edits } = queue();
+    edits.submit({ ...edit(-1, 'ab'), steps: [{ command: 'undo' }] });
+    const ack = { clientRevision: -1, documentRevision: 6, text: 'a', foreign };
+    assert.deepEqual(edits.acknowledge(ack, 'abc'), { settled: [-1], baseRevision: base });
+  }
 });

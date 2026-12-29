@@ -104,7 +104,7 @@ The Webview sends `ready`. The host replies with `init`, containing:
 2. `localGeneration` increases.
 3. Input is grouped for `loommark.syncDelay` milliseconds.
 4. The Webview sends an `edit` snapshot with client and base revisions.
-5. The host computes `singleSplice(current, incoming)`.
+5. For each step the host computes `singleSplice(current, incoming)`.
 6. The host applies one minimal `WorkspaceEdit` replacement.
 7. The host returns `ack` with the committed text and document revision.
 
@@ -112,7 +112,7 @@ Each pending client revision records the local generation at send time. An ackno
 correct local text when no newer local generation exists. This prevents stale acknowledgements from
 moving the cursor or deleting rapid input.
 
-Edits leave the Webview one at a time ([`src/edit-queue.ts`](../src/edit-queue.ts)). A snapshot taken
+Edits leave the Webview one at a time ([`src/edit-queue.ts`](../src/edit-queue.ts)). An edit made
 before the previous acknowledgement waits, and is sent with the revision that acknowledgement
 reports. If the acknowledged text differs from what was sent, something else changed the document
 meanwhile; newer local typing then keeps its old base revision so that the host's stale check still
@@ -120,20 +120,22 @@ protects that change.
 
 ### Undo And Redo
 
-CodeMirror's history and VS Code's history for the `TextDocument` both exist, so every key press must
-reach exactly one of them ([`webview/undo.ts`](../webview/undo.ts)). VS Code listens for keys on the
-Webview's window and runs its own undo even for a key CodeMirror has handled; the document revision
-then moves before the editor's own change is sent, and the host rejects that change.
+VS Code's history for the `TextDocument` is the only undo history. The Edit menu uses it, it clears
+the unsaved mark, and it outlives a Webview whose tab was hidden. CodeMirror's own history still
+exists inside Core but receives no keys ([`webview/undo.ts`](../webview/undo.ts)).
 
-- The editor's history owns the keys. They are stopped before they reach the window.
-- An editor without any history (just opened, or rebuilt after its tab was hidden) lets the key
-  through, and VS Code undoes the earlier edits.
-- Text arriving from VS Code is kept out of the editor's history, so undo never reverts another
-  program's change. Comment edits from the Discussions view are the user's own and stay undoable.
+- One step in VS Code is one text the Webview sent. `StepHistory` keeps the same steps, so an undo
+  shows at once in the editor. The next `edit` message lists what happened as `steps`: texts to apply,
+  and `undo` or `redo` commands for the host to run. An undo is never written back as a new edit.
+- `EditQueue` merges waiting edits but keeps all their steps, so the two histories stay in line.
+- A change from the host arrives with the `command` that caused it, if any. An undo from the menu moves
+  `StepHistory` too; any other change becomes a step.
+- Steps from before the Webview was built are known only to VS Code. The Webview then sends the
+  command alone and takes the text the host acknowledges. The same happens whenever the two histories
+  turn out not to match: `StepHistory` drops its steps and VS Code decides.
+- The keys are taken at `document` in the capture phase. VS Code listens on the Webview's window and
+  would undo a second time for the same key press.
 - Table cells and input fields use the browser's history for that field.
-
-To VS Code, an undo in the editor is an ordinary edit. **Edit > Undo** in the menu works on VS Code's
-history, so after an undo by key it first takes that undo back.
 
 ### External Changes
 

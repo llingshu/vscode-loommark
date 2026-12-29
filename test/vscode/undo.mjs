@@ -33,6 +33,7 @@ async function scene(name, opts, fn) {
       stale: tl.filter((x) => x.ev === '<- syncError').length,
       warning: !!(await v.warning()),
       cursor: await v.cursor(),
+      dirty: tl.filter((x) => x.ev === 'docChange').at(-1)?.dirty,
     };
   };
   let problems = [];
@@ -58,6 +59,16 @@ const words = async (v, ws, gap = 900) => {
     await v.page.keyboard.type(w);
     await v.page.waitForTimeout(gap);
   }
+};
+const menu = async (v, name) => {
+  await v.page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await v.page.waitForTimeout(300);
+  await v.page.getByRole('menuitem', { name }).first().click();
+  await v.page.waitForTimeout(900);
+};
+const key = async (v, name, gap = 700) => {
+  await v.page.keyboard.press(name);
+  await v.page.waitForTimeout(gap);
 };
 const ok = (expect, s, text) => {
   expect('editor', s.editor, text);
@@ -127,15 +138,18 @@ await scene('external file change, then typing', {}, async (v, st, e) => {
   await v.page.waitForTimeout(700);
   ok(e, await st(), 'Changed outside\n' + S + 'one ');
 });
-await scene('undo after an external change keeps the external text', {}, async (v, st, e) => {
+await scene('undo after an external change: last change first, as in any VS Code editor', {}, async (v, st, e) => {
   await words(v, ['one ', 'two ']);
-  await v.page.keyboard.press('Control+s');
-  await v.page.waitForTimeout(700);
+  await key(v, 'Control+s');
   fs.writeFileSync(v.file, 'Changed outside\n' + S + 'one two ');
   await v.page.waitForTimeout(2500);
-  await v.page.keyboard.press('Control+z');
-  await v.page.waitForTimeout(700);
-  ok(e, await st(), 'Changed outside\n' + S + 'one ');
+  await key(v, 'Control+z');
+  ok(e, await st(), S + 'one two ');
+  await key(v, 'Control+z');
+  ok(e, await st(), S + 'one ');
+  await key(v, 'Control+y');
+  await key(v, 'Control+y');
+  ok(e, await st(), 'Changed outside\n' + S + 'one two ');
 });
 await scene(
   'external change during unsent typing is protected',
@@ -154,7 +168,8 @@ await scene(
     e('warning shown', s.warning, true);
   },
 );
-await scene('slow acknowledgement: second edit while the first is in flight', {}, async (v, st, e) => {
+/** Every acknowledgement arrives 600 ms late, as over a slow remote connection. */
+const slowAnswers = async (v) => {
   await v.frame.evaluate(() => {
     window.addEventListener(
       'message',
@@ -174,9 +189,38 @@ await scene('slow acknowledgement: second edit while the first is in flight', {}
       true,
     );
   });
+};
+await scene('slow acknowledgement: second edit while the first is in flight', {}, async (v, st, e) => {
+  await slowAnswers(v);
   await words(v, ['one ', 'two ', 'three ', 'four '], 260);
   await v.page.waitForTimeout(2500);
   ok(e, await st(), S + 'one two three four ');
+});
+await scene('slow connection: undo, redo and typing in quick succession', {}, async (v, st, e) => {
+  await words(v, ['one ', 'two ', 'three ']);
+  await slowAnswers(v);
+  await key(v, 'Control+z', 250);
+  await key(v, 'Control+z', 250);
+  await key(v, 'Control+y', 100);
+  await v.page.keyboard.type('new ');
+  await key(v, 'Control+z', 60);
+  await v.page.keyboard.type('last');
+  await v.page.waitForTimeout(2500);
+  ok(e, await st(), S + 'one two last');
+  await key(v, 'Control+z', 1500);
+  await menu(v, /^Undo/);
+  ok(e, await st(), S + 'one ');
+});
+await scene('a file with Windows line ends', { initial: 'Start line\r\nsecond\r\n' }, async (v, st, e) => {
+  await words(v, ['one ', 'two ']);
+  await key(v, 'Control+z');
+  await menu(v, /^Undo/);
+  const s = await st();
+  e('editor', s.editor, 'Start line\nsecond\n');
+  e('stale', s.stale, 0);
+  e('unsaved', s.dirty, false);
+  await key(v, 'Control+s');
+  e('file', fs.readFileSync(v.file, 'utf8'), 'Start line\r\nsecond\r\n');
 });
 await scene('typing and undo while the extension host is stalled', {}, async (v, st, e) => {
   await words(v, ['one ']);
@@ -189,13 +233,63 @@ await scene('typing and undo while the extension host is stalled', {}, async (v,
 });
 await scene('Edit menu undo', {}, async (v, st, e) => {
   await words(v, ['one ', 'two ']);
-  await v.page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
-  await v.page.waitForTimeout(300);
-  await v.page.getByRole('menuitem', { name: /^Undo/ }).first().click();
-  await v.page.waitForTimeout(900);
+  await menu(v, /^Undo/);
   ok(e, await st(), S + 'one ');
 });
+await scene('keys and the Edit menu share one history', {}, async (v, st, e) => {
+  await words(v, ['one ', 'two ', 'three ', 'four ']);
+  const focus = () => v.frame.locator('.cm-content').first().focus();
+  const steps = [
+    ['key undo', () => key(v, 'Control+z'), 'one two three '],
+    ['menu undo', () => menu(v, /^Undo/), 'one two '],
+    ['key undo', () => key(v, 'Control+z'), 'one '],
+    ['menu redo', () => menu(v, /^Redo/), 'one two '],
+    ['key redo', () => key(v, 'Control+y'), 'one two three '],
+    ['menu undo', () => menu(v, /^Undo/), 'one two '],
+    ['key redo', () => key(v, 'Control+y'), 'one two three '],
+  ];
+  for (const [label, act, want] of steps) {
+    await focus();
+    await act();
+    const s = await st();
+    ok((what, ...rest) => e(`${label}: ${what}`, ...rest), s, S + want);
+    e(`${label}: cursor`, s.cursor, (S + want).length);
+  }
+});
+await scene('undo back to the saved text clears the unsaved mark', {}, async (v, st, e) => {
+  await words(v, ['one ']);
+  await key(v, 'Control+s');
+  await words(v, ['two ', 'three ']);
+  await key(v, 'Control+z', 60);
+  await key(v, 'Control+z');
+  const s = await st();
+  ok(e, s, S + 'one ');
+  e('unsaved', s.dirty, false);
+});
+await scene('typed and deleted again is not an undo step', {}, async (v, st, e) => {
+  await words(v, ['one ', 'two ']);
+  await v.page.keyboard.type('x');
+  await key(v, 'Backspace', 900);
+  await key(v, 'Control+z');
+  ok(e, await st(), S + 'one ');
+  await menu(v, /^Undo/);
+  ok(e, await st(), S);
+});
 
+await scene('reopened editor: an earlier undo is not taken back', {}, async (v, st, e) => {
+  await words(v, ['one ', 'two ', 'three ']);
+  await key(v, 'Control+z');
+  await v.reopen();
+  await key(v, 'Control+z');
+  ok(e, await st(), S + 'one ');
+  await v.page.keyboard.type('new ');
+  await v.page.waitForTimeout(700);
+  await key(v, 'Control+z', 40);
+  await key(v, 'Control+z');
+  ok(e, await st(), S);
+  await key(v, 'Control+y');
+  ok(e, await st(), S + 'one ');
+});
 const T = 'Start line\n\n| a | b |\n| --- | --- |\n| x | y |\n';
 await scene('table cell: undo while editing a cell', { initial: T }, async (v, st, e) => {
   const cell = v.frame.locator('.cm-loommark-table td').first();
@@ -234,6 +328,7 @@ await scene('reopened editor: undo reaches earlier edits', {}, async (v, st, e) 
     const s = await st();
     e('editor', s.editor, want);
     e('stale', s.stale, 0);
+    e('cursor', s.cursor, want.length);
   }
   await v.page.keyboard.press('Control+y');
   await v.page.waitForTimeout(700);

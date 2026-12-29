@@ -8,7 +8,7 @@ import {
   nextAvailableFileName,
   type HeadingTreeNode,
 } from '@llingshu/loommark-core/pure';
-import type { BackgroundConfiguration, CardImageConfiguration, HostEditorConfiguration, HostToWebview, OutlineMode, EditorTheme, PresentationTheme, TableMode, TableStyle, OrderedListStyle, CardMode, PerformanceEvent } from './protocol';
+import type { BackgroundConfiguration, CardImageConfiguration, HistoryCommand, HostEditorConfiguration, HostToWebview, OutlineMode, EditorTheme, PresentationTheme, TableMode, TableStyle, OrderedListStyle, CardMode, PerformanceEvent } from './protocol';
 import { CARD_MODE_ORDER, isWebviewMessage } from './protocol';
 import { CommentTreeProvider } from './comment-view';
 import { isCurrentDocumentRevision } from './comment-sync-state';
@@ -493,6 +493,8 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
 
     let documentRevision = document.version;
     let applyingClientEdit = false;
+    let runningCommand = false;
+    let foreignChange = false;
     let ready = false;
     let lastBackgroundWarning = '';
     let lastCardImageWarning = '';
@@ -669,18 +671,28 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
         return;
       }
 
-      const edit = editTowards(document, raw.text);
-      if (!edit) {
-        await post({ type: 'ack', clientRevision: raw.clientRevision, documentRevision, text: editorText(document) });
-        return;
-      }
-
+      foreignChange = false;
       applyingClientEdit = true;
-      let applied = false;
+      let applied = true;
       let applyError: string | undefined;
       try {
-        applied = await vscode.workspace.applyEdit(edit);
+        for (const step of raw.steps ?? [{ text: raw.text }]) {
+          // VS Code undoes in the active editor, so ask only while that is this one.
+          if (step.command && panel.active) {
+            runningCommand = true;
+            try {
+              await vscode.commands.executeCommand(step.command);
+            } finally {
+              runningCommand = false;
+            }
+            continue;
+          }
+          const edit = step.text === undefined ? undefined : editTowards(document, step.text);
+          applied = !edit || await vscode.workspace.applyEdit(edit);
+          if (!applied) break;
+        }
       } catch (error: unknown) {
+        applied = false;
         applyError = String(error);
       } finally {
         applyingClientEdit = false;
@@ -693,6 +705,7 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
           clientRevision: raw.clientRevision,
           documentRevision,
           text: editorText(document),
+          foreign: foreignChange,
         });
       } else {
         const detail = applyError ?? 'VS Code rejected the document edit.';
@@ -705,12 +718,13 @@ class LoomMarkProvider implements vscode.CustomTextEditorProvider, vscode.Dispos
       if (event.document.uri.toString() !== document.uri.toString()) return;
       documentRevision = event.document.version;
       this.commentTree.updateDocument(event.document);
+      if (runningCommand && event.contentChanges.length > 0 && event.reason === undefined) foreignChange = true;
       if (!ready || applyingClientEdit) return;
       await post({
         type: 'documentChanged',
         text: editorText(event.document),
         documentRevision,
-        undoable: this.discussionView?.isWriting(event.document) ?? false,
+        command: historyCommandOfChange(event.reason),
       });
     });
 
@@ -958,11 +972,6 @@ class DiscussionViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
     this.document = comments.getActiveEditor()?.document;
   }
 
-  /** True while a comment edit from this view is being written to `document`. */
-  isWriting(document: vscode.TextDocument): boolean {
-    return this.writing && document.uri.toString() === this.document?.uri.toString();
-  }
-
   resolveWebviewView(view: vscode.WebviewView): void {
     this.viewMessages?.dispose();
     this.view = view;
@@ -1063,6 +1072,11 @@ class DiscussionViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
   }
 
   dispose(): void { this.viewMessages?.dispose(); for (const subscription of this.subscriptions) subscription.dispose(); }
+}
+
+function historyCommandOfChange(reason: vscode.TextDocumentChangeReason | undefined): HistoryCommand | undefined {
+  if (reason === vscode.TextDocumentChangeReason.Undo) return 'undo';
+  return reason === vscode.TextDocumentChangeReason.Redo ? 'redo' : undefined;
 }
 
 type LinkOpenResult = {

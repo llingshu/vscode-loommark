@@ -20,13 +20,22 @@ export { CARD_MODE_ORDER } from '@llingshu/loommark-core/pure';
 export type PresentationTheme = 'loommark' | 'shirone-m3';
 export type HostEditorConfiguration = EditorConfiguration & { presentationTheme: PresentationTheme; commentShowAuthor: boolean };
 
+export type HistoryCommand = 'undo' | 'redo';
+
+/**
+ * One step of an edit, and one step in VS Code's undo history: either the text after a change, or an
+ * undo or redo. For the latter `text` is what the editor shows after it, if it knows the step.
+ */
+export type EditStep = { command?: undefined; text: string } | { command: HistoryCommand; text?: string };
+
 export type HostToWebview =
   | ({ type: 'init'; text: string; revision: number; resourceBase: string; wikiFiles: string[]; documentKey?: string } & HostEditorConfiguration)
   | ({ type: 'configuration' } & HostEditorConfiguration)
-  | { type: 'ack'; clientRevision: number; documentRevision: number; text: string }
+  /** `foreign`: something else changed the document while VS Code ran this edit's undo or redo. */
+  | { type: 'ack'; clientRevision: number; documentRevision: number; text: string; foreign?: boolean }
   | { type: 'syncError'; clientRevision: number; error: string }
-  /** `undoable`: the user's own edit from the comments view, which undo in the editor may take back. */
-  | { type: 'documentChanged'; text: string; documentRevision: number; undoable?: boolean }
+  /** `command`: the change was VS Code's own undo or redo, from the Edit menu for example. */
+  | { type: 'documentChanged'; text: string; documentRevision: number; command?: HistoryCommand }
   | { type: 'revealHeading'; ordinal: number }
   | { type: 'requestCommentSelection'; requestId: number }
   | { type: 'cancelCommentSelection'; requestId: number }
@@ -48,7 +57,7 @@ export type PerformanceEvent = {
 
 export type WebviewToHost =
   | { type: 'ready' }
-  | { type: 'edit'; text: string; baseRevision: number; clientRevision: number }
+  | { type: 'edit'; text: string; baseRevision: number; clientRevision: number; steps?: EditStep[] }
   | { type: 'openLink'; href: string; wiki?: boolean }
   | { type: 'diagnostics'; report: string }
   | { type: 'pasteImage'; requestId: number; data: string; mimeType: string }
@@ -59,6 +68,14 @@ export type WebviewToHost =
   | { type: 'openDiscussionView' }
   | { type: 'openOutlineView' }
   | { type: 'openDiscussionComposer' };
+
+function isEditStep(value: unknown): value is EditStep {
+  if (!value || typeof value !== 'object') return false;
+  const { command, text } = value as Record<string, unknown>;
+  return command === undefined
+    ? typeof text === 'string'
+    : (command === 'undo' || command === 'redo') && (text === undefined || typeof text === 'string');
+}
 
 export function isWebviewMessage(value: unknown): value is WebviewToHost {
   if (!value || typeof value !== 'object') return false;
@@ -101,6 +118,7 @@ export function isWebviewMessage(value: unknown): value is WebviewToHost {
     && typeof message.text === 'string'
     && Number.isInteger(message.baseRevision)
     && Number.isInteger(message.clientRevision)
+    && (message.steps === undefined || (Array.isArray(message.steps) && message.steps.every(isEditStep)))
     ) || (message.type === 'openLink'
       && typeof message.href === 'string'
       && (message.wiki === undefined || typeof message.wiki === 'boolean'));

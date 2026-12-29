@@ -9,12 +9,14 @@ All notable changes to LoomMark are documented here. This project follows
 ### Fixed
 
 - Undo and redo no longer end in "Markdown has not been saved". VS Code ran its own undo for the key
-  press the editor had just handled, and the editor's change was then refused as stale. Each key
-  press now goes to one history.
+  press the editor had just handled, and the editor's change was then refused as stale. A key press
+  now undoes one step.
+- The keyboard shortcuts and Undo and Redo in the Edit menu work through the same steps, also after
+  the tab was hidden and shown again. Undoing back to the saved text clears the unsaved mark.
 - Typing on while VS Code was still confirming the previous change, as on a slow remote connection,
   could end in the same warning. Changes are now sent one after another.
-- Undo takes back your own edits, including comment edits from the Discussions view, and leaves
-  alone what another program wrote to the file.
+- Comment edits from the Discussions view, and changes another program made to the open file, are undo
+  steps of their own, as in any VS Code editor.
 - Undo while editing a table cell works on the text of that cell.
 
 ## [0.6.4] - 2026-12-24
