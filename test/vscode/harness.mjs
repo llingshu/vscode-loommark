@@ -111,25 +111,23 @@ export async function open({ ext, initial = 'Start line\n', settings = {} }) {
   };
   const attach = async () => {
     await frame.evaluate(hook);
+    // webview -> host messages: VS Code's outer frame passes them on through a MessagePort
     await frame.parentFrame().evaluate(() => {
       window.__labLog = [];
-      window.addEventListener(
-        'message',
-        (e) => {
-          const m = e.data;
-          const inner = m?.data?.message ?? m?.message;
-          if (inner?.type === 'edit')
-            window.__labLog.push({
-              t: Date.now(),
-              side: 'webview',
-              ev: '-> edit',
-              base: inner.baseRevision,
-              client: inner.clientRevision,
-              text: inner.text.slice(-60),
-            });
-        },
-        true,
-      );
+      const post = MessagePort.prototype.postMessage;
+      MessagePort.prototype.postMessage = function (message, ...rest) {
+        const edit = message?.data?.message;
+        if (edit?.type === 'edit')
+          window.__labLog.push({
+            t: Date.now(),
+            side: 'webview',
+            ev: '-> edit',
+            base: edit.baseRevision,
+            client: edit.clientRevision,
+            text: edit.text.slice(-60),
+          });
+        return post.call(this, message, ...rest);
+      };
     });
   };
   await attach();
@@ -165,6 +163,7 @@ export async function open({ ext, initial = 'Start line\n', settings = {} }) {
     await page.keyboard.press('Control+End');
     await page.waitForTimeout(150);
   };
+  const stall = () => fs.writeFileSync(path.join(ws, 'stall'), '');
   const reopen = async () => {
     await page.keyboard.press('Control+s');
     await page.waitForTimeout(600);
@@ -187,6 +186,7 @@ export async function open({ ext, initial = 'Start line\n', settings = {} }) {
       return frame;
     },
     reopen,
+    stall,
     file,
     text,
     cursor,

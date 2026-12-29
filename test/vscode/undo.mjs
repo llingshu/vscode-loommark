@@ -14,9 +14,15 @@ const v0 = process.env.VERBOSE;
 async function scene(name, opts, fn) {
   if (only.length && !only.some((o) => name.includes(o))) return;
   const v = await open({ ext: extension, ...opts });
+  const lastChange = (tl) => tl.filter((x) => x.ev === 'docChange' && x.changes).at(-1);
   const st = async () => {
+    // Let a slow extension host catch up; editor and document may also legitimately stay apart.
+    for (let i = 0; i < 30; i++) {
+      if (lastChange(await v.timeline())?.text === (await v.text()).slice(-60)) break;
+      await v.page.waitForTimeout(200);
+    }
     const tl = await v.timeline();
-    const d = tl.filter((x) => x.ev === 'docChange' && x.changes).at(-1);
+    const d = lastChange(tl);
     return {
       editor: await v.text(),
       doc: d?.text,
@@ -171,6 +177,15 @@ await scene('slow acknowledgement: second edit while the first is in flight', {}
   await words(v, ['one ', 'two ', 'three ', 'four '], 260);
   await v.page.waitForTimeout(2500);
   ok(e, await st(), S + 'one two three four ');
+});
+await scene('typing and undo while the extension host is stalled', {}, async (v, st, e) => {
+  await words(v, ['one ']);
+  v.stall();
+  await v.page.waitForTimeout(200);
+  await words(v, ['two ', 'three '], 700);
+  await v.page.keyboard.press('Control+z');
+  await v.page.waitForTimeout(3000);
+  ok(e, await st(), S + 'one two ');
 });
 await scene('Edit menu undo', {}, async (v, st, e) => {
   await words(v, ['one ', 'two ']);

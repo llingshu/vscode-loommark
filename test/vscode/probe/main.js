@@ -31,6 +31,16 @@ exports.activate = (ctx) => {
     await vscode.commands.executeCommand('vscode.openWith', doc, 'loommark.editor');
     log({ ev: 'switched tabs and back' });
   }, 200);
+  // The file `stall` blocks the whole extension host for three seconds, as a busy or remote one does.
+  setInterval(() => {
+    const flag = vscode.Uri.joinPath(wsUri, 'stall').fsPath;
+    if (!fs.existsSync(flag)) return;
+    fs.unlinkSync(flag);
+    log({ ev: 'extension host stalls' });
+    const until = Date.now() + 3000;
+    while (Date.now() < until);
+    log({ ev: 'extension host continues' });
+  }, 50);
   log({ ev: 'probe-active' });
   setTimeout(
     () =>
