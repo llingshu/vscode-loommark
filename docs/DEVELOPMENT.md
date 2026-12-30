@@ -121,6 +121,8 @@ npm run build
 CODE_BIN=/path/to/code PLAYWRIGHT_MODULE=/path/to/playwright-core xvfb-run -a node test/vscode/undo.mjs
 ```
 
+`test/vscode/render.mjs` runs the same way and opens documents that once kept the editor from rendering.
+
 `TRACE=1` prints the keys, messages and document versions of a failing scenario. `EXTENSION_DIR`
 points the same scenarios at another build, such as an unpacked VSIX.
 

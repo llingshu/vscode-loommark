@@ -6,6 +6,14 @@ All notable changes to LoomMark are documented here. This project follows
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-29
+
+### Fixed
+
+- A document no longer fails to open when a component, such as a tip or a details block, contains a
+  word in capitals with a sign like `PDF++` or `C++`. The same words in a component inside a comment
+  are fixed too.
+
 ## [0.6.5] - 2026-12-29
 
 ### Fixed
@@ -583,7 +591,8 @@ what makes the annotation feature above possible without forking that logic.
 - Configurable default-editor association and synchronization delay.
 - Source-editor command in the custom editor title bar.
 
-[Unreleased]: https://github.com/llingshu/vscode-loommark/compare/v0.6.5...HEAD
+[Unreleased]: https://github.com/llingshu/vscode-loommark/compare/v0.6.6...HEAD
+[0.6.6]: https://github.com/llingshu/vscode-loommark/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/llingshu/vscode-loommark/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/llingshu/vscode-loommark/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/llingshu/vscode-loommark/compare/v0.6.2...v0.6.3
